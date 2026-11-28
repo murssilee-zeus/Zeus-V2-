@@ -93,14 +93,20 @@ class ZeusEpicenter(private val sampleRate: Int) {
         val sr = sampleRate.coerceAtLeast(8000).toDouble()
         val attack = (1.0 - exp(-1.0 / (sr * 0.006))).toFloat()
         val detectorRelease = (1.0 - exp(-1.0 / (sr * 0.100))).toFloat()
-        val subRelease = (1.0 - exp(-1.0 / (sr * (0.28 + depth * 0.38)))).toFloat()
+        // Slightly longer low-frequency sustain gives the synthesized sub a
+        // fuller body without changing the detector/oscillator architecture.
+        val subRelease = (1.0 - exp(-1.0 / (sr * (0.34 + depth * 0.50)))).toFloat()
         val holdAttack = (1.0 - exp(-1.0 / (sr * 0.010))).toFloat()
-        val holdRelease = (1.0 - exp(-1.0 / (sr * (0.22 + depth * 0.16)))).toFloat()
+        val holdRelease = (1.0 - exp(-1.0 / (sr * (0.26 + depth * 0.20)))).toFloat()
         val voiceCoeff = (1.0 - exp(-1.0 / (sr * 0.050))).toFloat()
-        val holdLength = (sr * (0.06 + depth * 0.16)).toInt()
-        val sensitivity = 34f + drive * 126f
-        val outputGain = (0.30f + amount * 2.65f) * (0.65f + drive * 0.75f) *
-            (0.75f + depth * 0.50f) * (if (headphoneMode) 0.48f else 1f)
+        val holdLength = (sr * (0.08 + depth * 0.20)).toInt()
+        // A modest sensitivity lift recovers quieter bass notes after headroom
+        // attenuation; Drive remains the user's detector-sensitivity control.
+        val sensitivity = 38f + drive * 138f
+        // More usable subharmonic energy, with the existing soft clip/headroom
+        // guard retained as the final protection.
+        val outputGain = 1.18f * (0.30f + amount * 2.65f) * (0.65f + drive * 0.75f) *
+            (0.80f + depth * 0.65f) * (if (headphoneMode) 0.48f else 1f)
 
         for (i in 0 until n step 2) {
             val left = pcm[i] / 32768f
@@ -174,14 +180,20 @@ class ZeusEpicenter(private val sampleRate: Int) {
         val sr = sampleRate.coerceAtLeast(8000).toDouble()
         val attack = (1.0 - exp(-1.0 / (sr * 0.006))).toFloat()
         val detectorRelease = (1.0 - exp(-1.0 / (sr * 0.100))).toFloat()
-        val subRelease = (1.0 - exp(-1.0 / (sr * (0.28 + depth * 0.38)))).toFloat()
+        // Slightly longer low-frequency sustain gives the synthesized sub a
+        // fuller body without changing the detector/oscillator architecture.
+        val subRelease = (1.0 - exp(-1.0 / (sr * (0.34 + depth * 0.50)))).toFloat()
         val holdAttack = (1.0 - exp(-1.0 / (sr * 0.010))).toFloat()
-        val holdRelease = (1.0 - exp(-1.0 / (sr * (0.22 + depth * 0.16)))).toFloat()
+        val holdRelease = (1.0 - exp(-1.0 / (sr * (0.26 + depth * 0.20)))).toFloat()
         val voiceCoeff = (1.0 - exp(-1.0 / (sr * 0.050))).toFloat()
-        val holdLength = (sr * (0.06 + depth * 0.16)).toInt()
-        val sensitivity = 34f + drive * 126f
-        val outputGain = (0.30f + amount * 2.65f) * (0.65f + drive * 0.75f) *
-            (0.75f + depth * 0.50f) * (if (headphoneMode) 0.48f else 1f)
+        val holdLength = (sr * (0.08 + depth * 0.20)).toInt()
+        // A modest sensitivity lift recovers quieter bass notes after headroom
+        // attenuation; Drive remains the user's detector-sensitivity control.
+        val sensitivity = 38f + drive * 138f
+        // More usable subharmonic energy, with the existing soft clip/headroom
+        // guard retained as the final protection.
+        val outputGain = 1.18f * (0.30f + amount * 2.65f) * (0.65f + drive * 0.75f) *
+            (0.80f + depth * 0.65f) * (if (headphoneMode) 0.48f else 1f)
 
         for (i in 0 until n step 2) {
             val left = pcm[i]
