@@ -261,17 +261,18 @@ class ZeusBassDspPipeline(private val sampleRate: Int) {
             branchRight[3][i] = highLimitR.process(splitScratchR[3])
         }
 
-        // Epicenter is synthesized independently from the pre-Bass-Evolution
-        // PCM tap. Sum only its generated mono delta into SUB, then run Sub/Sismo.
-        // Neither detector nor generator depends on the Sub/Sismo output.
+        // Keep the two low-frequency processors independent:
+        // Sub/Sismo processes only the program SUB branch first.
+        // Epicenter's generated delta is added afterward, so Sub/Sismo cannot
+        // gate, scale, filter or otherwise alter the Epicenter contribution.
         val sub = interleaveBranch(0, n)
+        bassSubSismi?.processStereo(sub, n)
         val generated = epicenterAdd
         for (i in 0 until n step 2) {
             val monoAdd = (generated[i] + generated[i + 1]) * 0.5f
             sub[i] += monoAdd
             sub[i + 1] += monoAdd
         }
-        bassSubSismi?.processStereo(sub, n)
         for (i in 0 until n step 2) {
             branchLeft[0][i] = sub[i]
             branchRight[0][i] = sub[i + 1]
