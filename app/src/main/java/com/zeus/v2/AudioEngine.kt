@@ -341,6 +341,14 @@ class AudioEngine(private val context: Context) {
                 zeusBassEvolution?.processStereo(pcmShortScratch, n)
                 zeusBassDspPipeline?.processPost(pcmShortScratch, n)
             } else {
+                // Epicenter remains independently available when the global Bass
+                // Pipeline is bypassed. Its own generator is applied before the
+                // safety-only output limiter; Bass Punch and Sub/Sismo are not gates.
+                zeusEpicenter?.let { epic ->
+                    epic.enabled = isEpicenterActive()
+                    applyEpicenter(epic)
+                    epic.processStereo(pcmShortScratch, n)
+                }
                 zeusBassDspPipeline?.processLimiterOnly(pcmShortScratch, n)
             }
             for (i in 0 until n) {
@@ -408,6 +416,14 @@ class AudioEngine(private val context: Context) {
                 zeusBassEvolution?.processStereo(buffer, n)
                 zeusBassDspPipeline?.processPost(buffer, n)
             } else {
+                // Keep Epicenter independent from the global Bass Pipeline toggle.
+                // The generator runs on its own source path, followed only by the
+                // mandatory safety limiter. Bass Punch/Sub-Sismo do not enable it.
+                zeusEpicenter?.let { epic ->
+                    epic.enabled = isEpicenterActive()
+                    applyEpicenter(epic)
+                    epic.processStereo(buffer, n)
+                }
                 zeusBassDspPipeline?.processLimiterOnly(buffer, n)
             }
         } else if (hiResEnabled && !settings.spatialEnabled) {
