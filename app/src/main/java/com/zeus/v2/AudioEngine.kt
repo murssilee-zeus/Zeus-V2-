@@ -665,7 +665,6 @@ class AudioEngine(private val context: Context) {
         settings.subBoost = v
         applyEq()
         applyPostEq()
-        zeusEpicenter?.let { applyEpicenter(it) }
     }
 
     fun setSubFrequency(v: Float) {
@@ -674,7 +673,6 @@ class AudioEngine(private val context: Context) {
             v.coerceIn(18f, 90f)
 
         applyPostEq()
-        zeusEpicenter?.let { applyEpicenter(it) }
     }
 
     fun setPunch(v: Float) {
@@ -687,7 +685,6 @@ class AudioEngine(private val context: Context) {
         applyInputGain()
         applyPostEq()
         applyHiResBassStages()
-        zeusEpicenter?.let { applyEpicenter(it) }
     }
 
     fun setEpicenterHeadphoneMode(enabled: Boolean) {
@@ -738,7 +735,6 @@ class AudioEngine(private val context: Context) {
         applyPostEq()
         applyBassEvolution()
         applyHiResBassStages()
-        zeusEpicenter?.let { applyEpicenter(it) }
 
         Log.i(
             TAG,
@@ -1174,146 +1170,25 @@ class AudioEngine(private val context: Context) {
     // POST EQ / BASS (MODO EPICENTER POWER EN NORMAL)
     // ---------------------------------------------------------
 
+    /**
+     * Legacy Android post-EQ bass enhancer removed.
+     *
+     * Bass shaping now belongs to the dedicated PCM DSP routes:
+     * ZeusBassEvolution, ZeusEpicenter and ZeusSubSismi. Keeping a second
+     * bass curve here made the session-effects path overlap those processors.
+     * Explicitly bypass all post-EQ bands so stale settings cannot survive.
+     */
     private fun applyPostEq() {
-
         val dp = dynamicsProcessing ?: return
-
         try {
-
-            // HI-RES must not add tonal coloration. Explicitly bypass all
-            // four post-EQ bands instead of adding presence/air boosts.
-            if (hiResEnabled || settings.spatialEnabled) {
-                for (i in 0..3) {
-                    dp.setPostEqBandAllChannelsTo(
-                        i,
-                        DynamicsProcessing.EqBand(false, 1000f, 0f)
-                    )
-                }
-                return
+            for (i in 0..3) {
+                dp.setPostEqBandAllChannelsTo(
+                    i,
+                    DynamicsProcessing.EqBand(false, 1000f, 0f)
+                )
             }
-
-            // MODO NORMAL: EPICENTER 2X EXTREMO
-            // La idea no es simplemente subir un único EQ: se reparte la presión
-            // entre subgrave, punch y armónicos para conservar impacto perceptible.
-            val amount =
-                settings.bassAmount
-                    .coerceIn(0f, 100f) / 100f
-
-            val bassPunch =
-                settings.bassPunch
-                    .coerceIn(0f, 100f)
-
-            val harmonics =
-                settings.bassHarmonics
-                    .coerceIn(0f, 100f) / 100f
-
-            val subBoostVal =
-                settings.subBoost
-                    .coerceIn(0f, 12f)
-
-            val center =
-                PunchControl.punchCenter(
-                    bassPunch
-                )
-
-            // BANDA 0: SUB-SÍSMICO EXTREMO
-            // 2x respecto al perfil Epicenter anterior, con techo de seguridad.
-            val epicenterGain =
-                (amount * 8.0f) + (subBoostVal * 1.5f)
-
-            val epicenterFreq =
-                if (subBoostVal > 0f) {
-                    subFrequencyHz
-                        .coerceIn(18f, 50f)
-                } else {
-                    bassFrequencyHz
-                }
-
-            dp.setPostEqBandAllChannelsTo(
-                0,
-                DynamicsProcessing.EqBand(
-                    epicenterGain > 0.05f,
-                    epicenterFreq,
-                    epicenterGain.coerceAtMost(12f)
-                )
-            )
-
-            // BANDA 1: PUNCH EXTREMO
-            // Mantiene el golpe entre el subgrave y el cuerpo del bajo.
-            val punchGain =
-                PunchControl.midBassGain(bassPunch) * 2.30f
-
-            dp.setPostEqBandAllChannelsTo(
-                1,
-                DynamicsProcessing.EqBand(
-                    punchGain > 0.05f,
-                    center,
-                    punchGain.coerceAtMost(12f)
-                )
-            )
-
-            // BANDA 2: ARMÓNICO DE PRESIÓN
-            // Hace que el grave siga siendo físicamente perceptible en altavoces
-            // que no reproducen con soltura la primera octava.
-            val harmonic2Gain =
-                (harmonics * 4.4f) + (amount * 2.4f)
-
-            val harmonic2Freq =
-                (center * 2f).coerceIn(80f, 320f)
-
-            dp.setPostEqBandAllChannelsTo(
-                2,
-                DynamicsProcessing.EqBand(
-                    harmonic2Gain > 0.05f,
-                    harmonic2Freq,
-                    harmonic2Gain.coerceAtMost(10f)
-                )
-            )
-
-            // BANDA 3: TERCER ARMÓNICO CONTROLADO
-            // Menos agresivo que el segundo para evitar ensuciar voces.
-            val harmonic3Gain =
-                harmonics * 2.2f
-
-            val harmonic3Freq =
-                (center * 3f).coerceIn(240f, 1200f)
-
-            dp.setPostEqBandAllChannelsTo(
-                3,
-                DynamicsProcessing.EqBand(
-                    harmonic3Gain > 0.05f,
-                    harmonic3Freq,
-                    harmonic3Gain.coerceAtMost(6f)
-                )
-            )
-
-            // Si todo está en cero, desactivar explícitamente las 4 bandas
-            if (
-                amount <= 0f &&
-                bassPunch <= 0f &&
-                harmonics <= 0f &&
-                subBoostVal <= 0f
-            ) {
-
-                for (i in 0..3) {
-
-                    dp.setPostEqBandAllChannelsTo(
-                        i,
-                        DynamicsProcessing.EqBand(
-                            false,
-                            1000f,
-                            0f
-                        )
-                    )
-                }
-            }
-
         } catch (e: Exception) {
-
-            Log.e(
-                TAG,
-                "postEq bass Epicenter: ${e.message}"
-            )
+            Log.e(TAG, "legacy postEq bypass: ${e.message}")
         }
     }
 
