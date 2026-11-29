@@ -156,16 +156,23 @@ private fun DashGroup(icon:String,title:String,subtitle:String,accent:Color,item
 
 @Composable
 private fun SpectrumDash(vm:EqViewModel, modifier:Modifier=Modifier){
- Column(modifier.background(Color(0xFF050B15),RoundedCornerShape(8.dp)).border(1.dp,ZCY.copy(alpha=.55f),RoundedCornerShape(8.dp)).padding(horizontal=5.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-  Text("LIVE SPECTRUM",color=ZCY,fontSize=7.sp,fontWeight=FontWeight.Bold)
+ val engineOn=vm.isEngineRunning
+ val hasSpectrum=vm.spectrum.any{it > -68f}
+ Column(modifier.background(Color(0xFF050B15),RoundedCornerShape(8.dp)).border(1.dp,ZCY.copy(alpha=if(engineOn).8f else .25f),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+  Row(verticalAlignment=Alignment.CenterVertically){
+   Text("ZEUS LIVE SPECTRUM",color=if(engineOn)ZCY else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   Text(if(!engineOn)"OFF" else if(hasSpectrum)"LIVE" else "READY",color=if(!engineOn)ZM else if(hasSpectrum)ZPK else ZG,fontSize=7.sp,fontWeight=FontWeight.ExtraBold)
+  }
   Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically){
-   for(i in 0 until 24){
-    // FFT en dBFS. Ventana dinámica más estrecha para recuperar contraste y movimiento.
-    val rawDb=vm.spectrum.getOrElse((i*vm.spectrum.size/24).coerceIn(0,(vm.spectrum.size-1).coerceAtLeast(0))){-80f}
-    val normalized=((rawDb+68f)/50f).coerceIn(0f,1f)
-    val level=normalized*kotlin.math.sqrt(kotlin.math.sqrt(normalized))
-    val accent=when(i){in 0..7->ZCY;in 8..16->Color(0xFF4B8DFF);else->ZP}
-    Box(Modifier.weight(1f).height((2f+level*34f).dp).background(accent.copy(alpha=.62f+level*.38f),RoundedCornerShape(3.dp)))
+   for(i in 0 until 32){
+    val rawDb=vm.spectrum.getOrElse((i*vm.spectrum.size/32).coerceIn(0,(vm.spectrum.size-1).coerceAtLeast(0))){-80f}
+    val normalized=((rawDb+72f)/54f).coerceIn(0f,1f)
+    val spectrumLevel=normalized*kotlin.math.sqrt(kotlin.math.sqrt(normalized))
+    val bassWeight=if(i<8)1.42f else if(i<13)1.12f else 1f
+    val level=if(!engineOn)0f else if(!hasSpectrum).13f else (spectrumLevel*bassWeight).coerceIn(0f,1f)
+    val accent=when(i){in 0..7->ZCY;in 8..19->Color(0xFF4B8DFF);else->ZP}
+    val alpha=if(!engineOn).16f else if(!hasSpectrum).72f else .58f+level*.42f
+    Box(Modifier.weight(1f).height((if(!engineOn)2f else 3f+level*48f).dp).background(accent.copy(alpha=alpha),RoundedCornerShape(3.dp)))
    }
   }
  }
@@ -174,26 +181,29 @@ private fun SpectrumDash(vm:EqViewModel, modifier:Modifier=Modifier){
 @Composable
 private fun PreampDash(vm:EqViewModel,modifier:Modifier){
  var edit by remember{mutableStateOf(false)}
- Column(modifier.fillMaxHeight().background(Color(0xFF080817),RoundedCornerShape(25.dp)).border(1.dp,ZP,RoundedCornerShape(25.dp)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){Text("♛",color=ZP,fontSize=25.sp);Text("Pre-amp General",color=Color(0xFFE5C8FF),fontSize=17.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.padding(start=8.dp).weight(1f));Text("ZEUS v2.0",color=ZP,fontSize=9.sp)}
+ Column(modifier.fillMaxHeight().background(Color(0xFF080817),RoundedCornerShape(18.dp)).border(1.dp,ZP,RoundedCornerShape(18.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+  Row(verticalAlignment=Alignment.CenterVertically){Text("♛",color=ZP,fontSize=19.sp);Text("Pre-amp General",color=Color(0xFFE5C8FF),fontSize=14.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.padding(start=6.dp).weight(1f));Text("ZEUS v2.0",color=ZP,fontSize=8.sp)}
   Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
    Column(horizontalAlignment=Alignment.CenterHorizontally){
-    Box(Modifier.size(142.dp).clip(RoundedCornerShape(100)).background(Color(0xFF111020)).border(5.dp,ZP,RoundedCornerShape(100)).border(2.dp,ZPK.copy(alpha=.55f),RoundedCornerShape(100)).clickable{edit=true},contentAlignment=Alignment.Center){
-     Column(horizontalAlignment=Alignment.CenterHorizontally){Text(String.format(java.util.Locale.US,"%.1f",vm.preamp),color=Color.White,fontSize=27.sp,fontWeight=FontWeight.ExtraBold);Text("dB",color=ZT,fontSize=13.sp);Text("TOCAR PARA EDITAR",color=ZCY,fontSize=6.sp)}
+    Box(Modifier.size(94.dp).clip(RoundedCornerShape(100)).background(Color(0xFF111020)).border(4.dp,ZP,RoundedCornerShape(100)).border(2.dp,ZPK.copy(alpha=.55f),RoundedCornerShape(100)).clickable{edit=true},contentAlignment=Alignment.Center){
+     Column(horizontalAlignment=Alignment.CenterHorizontally){Text(String.format(java.util.Locale.US,"%.1f",vm.preamp),color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold);Text("dB",color=ZT,fontSize=11.sp);Text("EDITAR",color=ZCY,fontSize=6.sp)}
     }
-    Row(Modifier.width(175.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("−24 dB",color=ZT,fontSize=9.sp);Text("+24 dB",color=ZT,fontSize=9.sp)}
-    Slider(value=vm.preamp.coerceIn(-24f,24f),onValueChange={vm.preamp=it},valueRange=-24f..24f,modifier=Modifier.width(175.dp).height(25.dp),colors=SliderDefaults.colors(thumbColor=ZPK,activeTrackColor=ZP,inactiveTrackColor=ZGRID))
+    Row(Modifier.width(142.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("−24 dB",color=ZT,fontSize=8.sp);Text("+24 dB",color=ZT,fontSize=8.sp)}
+    Slider(value=vm.preamp.coerceIn(-24f,24f),onValueChange={vm.preamp=it},valueRange=-24f..24f,modifier=Modifier.width(142.dp).height(22.dp),colors=SliderDefaults.colors(thumbColor=ZPK,activeTrackColor=ZP,inactiveTrackColor=ZGRID))
    }
-   Column(Modifier.widthIn(min=100.dp,max=180.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-    SpectrumDash(vm,Modifier.fillMaxWidth().height(54.dp))
-    DashStatus("∿","Modo actual",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter Bass"},ZCY)
-    DashStatus("⏻","Estado",if(vm.isEngineRunning)"Activo" else "En espera",if(vm.isEngineRunning) ZG else ZM)
+   Column(Modifier.weight(1f).widthIn(min=120.dp,max=220.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    SpectrumDash(vm,Modifier.fillMaxWidth().weight(1f).heightIn(min=66.dp,max=112.dp))
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+     DashStatus("∿","Modo",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter"},ZCY)
+     DashStatus("⏻","Motor",if(vm.isEngineRunning)"Activo" else "Off",if(vm.isEngineRunning) ZG else ZM)
+    }
    }
   }
-  Text("Ganancia general de toda la cadena de procesamiento.",color=ZM,fontSize=8.sp)
+  Text("Ganancia general de toda la cadena de procesamiento.",color=ZM,fontSize=7.sp)
  }
  if(edit) NumberDialog("Pre-amp General",vm.preamp,-24f,24f,"dB",{vm.preamp=it;edit=false},{edit=false})
 }
+
 @Composable
 private fun DashStatus(icon:String,label:String,value:String,accent:Color){
  Row(Modifier.fillMaxWidth().background(Color(0xFF090D1A),RoundedCornerShape(8.dp)).border(1.dp,accent.copy(alpha=.35f),RoundedCornerShape(8.dp)).padding(7.dp),verticalAlignment=Alignment.CenterVertically){
