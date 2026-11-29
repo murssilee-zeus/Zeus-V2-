@@ -129,7 +129,7 @@ private fun ZeusPresetDashboard(vm:EqViewModel,p:PunchViewModel){
    DashGroup("∿","Híbrido Presets","Equilibrio perfecto",ZP,hy,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,1,it)}
    DashGroup("♬","Spatial Presets","Sonido envolvente y amplio",ZG,sp,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,2,it)}
    DashGroup("♨","Epicenter Bass Presets","Bajos profundos y controlados",ZOR,bass,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,3,it)}
-   PreampDash(vm,Modifier.fillMaxWidth().height(285.dp))
+   PreampDash(vm,Modifier.fillMaxWidth().height(230.dp))
   }
  }
 }
@@ -193,9 +193,9 @@ private fun PreampDash(vm:EqViewModel,modifier:Modifier){
    }
    Column(Modifier.weight(1f).widthIn(min=120.dp,max=220.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
     SpectrumDash(vm,Modifier.fillMaxWidth().weight(1f).heightIn(min=66.dp,max=112.dp))
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-     DashStatus("∿","Modo",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter"},ZCY)
-     DashStatus("⏻","Motor",if(vm.isEngineRunning)"Activo" else "Off",if(vm.isEngineRunning) ZG else ZM)
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+     DashStatus("∿","Modo actual",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter Bass"},ZCY)
+     DashStatus("⏻","Estado",if(vm.isEngineRunning)"Activo" else "En espera",if(vm.isEngineRunning) ZG else ZM)
     }
    }
   }
