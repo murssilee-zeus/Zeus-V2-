@@ -1,6 +1,12 @@
 package com.zeus.v2
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
@@ -11,6 +17,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -158,22 +168,50 @@ private fun DashGroup(icon:String,title:String,subtitle:String,accent:Color,item
 private fun SpectrumDash(vm:EqViewModel, modifier:Modifier=Modifier){
  val engineOn=vm.isEngineRunning
  val hasSpectrum=vm.spectrum.any{it > -68f}
- Column(modifier.background(Color(0xFF050B15),RoundedCornerShape(8.dp)).border(1.dp,ZCY.copy(alpha=if(engineOn).8f else .25f),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+ val transition=rememberInfiniteTransition(label="zeus-dashboard-lightning")
+ val travel by transition.animateFloat(0f,1f,infiniteRepeatable(tween(1450,easing=LinearEasing),RepeatMode.Reverse),label="zeus-lightning-travel")
+ var energy=0f
+ var bass=0f
+ val count=vm.spectrum.size.coerceAtLeast(1)
+ vm.spectrum.forEachIndexed{i,db->
+  val level=((db+72f)/54f).coerceIn(0f,1f)
+  energy+=level
+  if(i<count/5) bass+=level
+ }
+ energy=(energy/count).coerceIn(0f,1f)
+ bass=(bass/(count/5).coerceAtLeast(1)).coerceIn(0f,1f)
+ val intensity=if(hasSpectrum)(.25f+energy*.55f+bass*.8f).coerceIn(.25f,1f) else .22f
+ Column(modifier.background(Color(0xFF050B15),RoundedCornerShape(8.dp)).border(1.dp,ZCY.copy(alpha=if(engineOn).8f else .25f),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
-   Text("ZEUS LIVE SPECTRUM",color=if(engineOn)ZCY else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   Text("ZEUS ENERGY ARC",color=if(engineOn)ZCY else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
    Text(if(!engineOn)"OFF" else if(hasSpectrum)"LIVE" else "READY",color=if(!engineOn)ZM else if(hasSpectrum)ZPK else ZG,fontSize=7.sp,fontWeight=FontWeight.ExtraBold)
   }
-  Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically){
-   for(i in 0 until 32){
-    val rawDb=vm.spectrum.getOrElse((i*vm.spectrum.size/32).coerceIn(0,(vm.spectrum.size-1).coerceAtLeast(0))){-80f}
-    val normalized=((rawDb+72f)/54f).coerceIn(0f,1f)
-    val spectrumLevel=normalized*kotlin.math.sqrt(kotlin.math.sqrt(normalized))
-    val bassWeight=if(i<8)1.42f else if(i<13)1.12f else 1f
-    val level=if(!engineOn)0f else if(!hasSpectrum).13f else (spectrumLevel*bassWeight).coerceIn(0f,1f)
-    val accent=when(i){in 0..7->ZCY;in 8..19->Color(0xFF4B8DFF);else->ZP}
-    val alpha=if(!engineOn).16f else if(!hasSpectrum).72f else .58f+level*.42f
-    Box(Modifier.weight(1f).height((if(!engineOn)2f else 3f+level*48f).dp).background(accent.copy(alpha=alpha),RoundedCornerShape(3.dp)))
+  Canvas(Modifier.fillMaxWidth().weight(1f).padding(vertical=2.dp)){
+   if(!engineOn)return@Canvas
+   val w=size.width
+   val h=size.height
+   val mid=h*.5f
+   val phase=travel*6.28318f
+   val segments=54
+   val bolt=Path().apply{moveTo(0f,mid)}
+   for(i in 1..segments){
+    val x=w*i/segments
+    val envelope=kotlin.math.sin((i.toDouble()/segments)*Math.PI).toFloat()
+    val wave=kotlin.math.sin((i*2.41f+phase*2.1f).toDouble()).toFloat()*.36f+
+      kotlin.math.sin((i*5.13f-phase*1.45f).toDouble()).toFloat()*.19f
+    val lowPulse=if(hasSpectrum)bass*kotlin.math.sin((phase*1.7f).toDouble()).toFloat()*.22f else 0f
+    bolt.lineTo(x,mid+(wave+lowPulse)*h*(.35f+intensity*.78f)*envelope)
    }
+   val blue=Color(0xFF168CFF)
+   val ice=Color(0xFFD9F5FF)
+   val glow=if(hasSpectrum)(.45f+intensity*.5f) else .34f
+   drawPath(bolt,blue.copy(alpha=glow*.20f),style=Stroke(width=h*.9f,cap=StrokeCap.Round))
+   drawPath(bolt,blue.copy(alpha=glow*.42f),style=Stroke(width=h*.48f,cap=StrokeCap.Round))
+   drawPath(bolt,blue.copy(alpha=glow),style=Stroke(width=h*.17f,cap=StrokeCap.Round))
+   drawPath(bolt,ice.copy(alpha=.72f+intensity*.25f),style=Stroke(width=1.5f,cap=StrokeCap.Round))
+   val sparkX=travel*w
+   drawCircle(ice.copy(alpha=.95f),radius=h*(.10f+intensity*.08f),center=Offset(sparkX,mid))
+   drawCircle(blue.copy(alpha=.42f),radius=h*(.32f+intensity*.18f),center=Offset(sparkX,mid))
   }
  }
 }
