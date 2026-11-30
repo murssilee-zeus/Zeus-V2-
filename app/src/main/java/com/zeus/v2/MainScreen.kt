@@ -1,5 +1,11 @@
 package com.zeus.v2
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -689,37 +695,82 @@ private fun SpectrumMiniVisualizer(
     spectrum: FloatArray,
     modifier: Modifier = Modifier
 ) {
+    val motion by rememberInfiniteTransition(label = "zeus-lightning")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "lightning-motion"
+        )
+
+    var fullEnergy = 0f
+    var lowEnergy = 0f
+    val count = spectrum.size.coerceAtLeast(1)
+    spectrum.forEachIndexed { index, sample ->
+        val raw = if (sample.isFinite()) sample else 0f
+        val value = if (raw > 1f) (raw / 100f).coerceIn(0f, 1f) else raw.coerceIn(0f, 1f)
+        fullEnergy += value
+        if (index < (count * 0.18f).toInt().coerceAtLeast(1)) lowEnergy += value
+    }
+    fullEnergy = (fullEnergy / count).coerceIn(0f, 1f)
+    val lowCount = (count * 0.18f).toInt().coerceAtLeast(1)
+    lowEnergy = (lowEnergy / lowCount).coerceIn(0f, 1f)
+    val hasMusic = fullEnergy > 0.035f || lowEnergy > 0.055f
+    val engineOn = true // The parent only displays this indicator while the Zeus EQ screen is active.
+    val intensity = if (hasMusic) (0.20f + fullEnergy * 0.65f + lowEnergy * 0.75f).coerceIn(0.2f, 1f) else 0.18f
+
     Canvas(
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))
-            .background(Color(0xFF090D16))
-            .border(1.dp, Color(0xFF26344C), RoundedCornerShape(7.dp))
-            .padding(4.dp)
+            .background(Color(0xFF050B18))
+            .border(1.dp, Color(0xFF174A8D), RoundedCornerShape(7.dp))
+            .padding(horizontal = 5.dp, vertical = 4.dp)
     ) {
-        val values = if (spectrum.isEmpty()) listOf(0f) else spectrum.toList()
-        val count = 28
-        val gap = size.width * 0.012f
-        val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(1f)
-        val step = (values.size.toFloat() / count).coerceAtLeast(1f)
-        for (i in 0 until count) {
-            val index = (i * step).toInt().coerceIn(0, values.lastIndex)
-            val raw = values[index].takeIf { it.isFinite() } ?: 0f
-            val normalized = if (raw > 1f) (raw / 100f).coerceIn(0f, 1f) else raw.coerceIn(0f, 1f)
-            val h = (size.height * (0.08f + normalized * 0.88f)).coerceIn(2f, size.height)
-            val x = i * (barWidth + gap)
-            val y = (size.height - h) / 2f
-            val color = when {
-                i < 9 -> Color(0xFF27D7E8)
-                i < 19 -> Color(0xFF4B8DFF)
-                else -> Color(0xFFB36BFF)
-            }
-            drawRoundRect(
-                color = color.copy(alpha = 0.45f + normalized * 0.55f),
-                topLeft = Offset(x, y),
-                size = Size(barWidth, h),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
-            )
+        if (!engineOn) return@Canvas
+
+        val w = size.width
+        val h = size.height
+        val centerY = h * 0.5f
+        val phase = motion * 6.28318f
+        val segments = 34
+        val bolt = Path()
+        bolt.moveTo(0f, centerY)
+
+        for (i in 1..segments) {
+            val x = w * i / segments
+            val envelope = kotlin.math.sin((i.toFloat() / segments) * Math.PI).toFloat()
+            val wave = kotlin.math.sin(i * 2.37f + phase * 2.2f) * 0.34f +
+                kotlin.math.sin(i * 4.91f - phase * 1.4f) * 0.18f
+            val jagged = if (i % 2 == 0) 1f else -1f
+            val bassPulse = if (hasMusic) lowEnergy * kotlin.math.sin(phase * 1.7f).toFloat() * 0.22f else 0f
+            val displacement = (wave * jagged + bassPulse) * h * (0.30f + intensity * 0.75f) * envelope
+            bolt.lineTo(x, centerY + displacement)
         }
+
+        val blue = Color(0xFF38A7FF)
+        val ice = Color(0xFFBCEBFF)
+        val glowAlpha = if (hasMusic) (0.48f + intensity * 0.42f) else 0.32f
+
+        drawPath(bolt, blue.copy(alpha = glowAlpha * 0.22f), style = Stroke(width = h * 0.72f, cap = StrokeCap.Round))
+        drawPath(bolt, blue.copy(alpha = glowAlpha * 0.48f), style = Stroke(width = h * 0.34f, cap = StrokeCap.Round))
+        drawPath(bolt, blue.copy(alpha = glowAlpha), style = Stroke(width = h * 0.12f, cap = StrokeCap.Round))
+        drawPath(bolt, ice.copy(alpha = 0.72f + intensity * 0.25f), style = Stroke(width = 1.15f, cap = StrokeCap.Round))
+
+        val travel = if (motion <= 0.5f) motion * 2f else (1f - motion) * 2f
+        val sparkX = travel * w
+        drawCircle(
+            color = Color(0xFFBDEBFF).copy(alpha = 0.85f),
+            radius = h * (0.10f + intensity * 0.08f),
+            center = Offset(sparkX, centerY),
+        )
+        drawCircle(
+            color = blue.copy(alpha = 0.35f),
+            radius = h * (0.28f + intensity * 0.16f),
+            center = Offset(sparkX, centerY),
+        )
     }
 }
 
