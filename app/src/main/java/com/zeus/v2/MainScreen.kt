@@ -692,6 +692,7 @@ private fun PreampRow(viewModel: EqViewModel) {
 }
 
 @Composable
+// Zeus lightning visualizer: animated electric arc driven by the live spectrum.
 private fun SpectrumMiniVisualizer(
     spectrum: FloatArray,
     isEngineRunning: Boolean,
