@@ -743,11 +743,11 @@ private fun SpectrumMiniVisualizer(
 
         for (i in 1..segments) {
             val x = w * i / segments
-            val envelope = kotlin.math.sin((i.toFloat() / segments) * Math.PI).toFloat()
-            val wave = kotlin.math.sin(i * 2.37f + phase * 2.2f) * 0.34f +
-                kotlin.math.sin(i * 4.91f - phase * 1.4f) * 0.18f
+            val envelope = kotlin.math.sin((i.toDouble() / segments) * Math.PI).toFloat()
+            val wave = kotlin.math.sin((i * 2.37f + phase * 2.2f).toDouble()).toFloat() * 0.34f +
+                kotlin.math.sin((i * 4.91f - phase * 1.4f).toDouble()).toFloat() * 0.18f
             val jagged = if (i % 2 == 0) 1f else -1f
-            val bassPulse = if (hasMusic) lowEnergy * kotlin.math.sin(phase * 1.7f).toFloat() * 0.22f else 0f
+            val bassPulse = if (hasMusic) lowEnergy * kotlin.math.sin((phase * 1.7f).toDouble()).toFloat() * 0.22f else 0f
             val displacement = (wave * jagged + bassPulse) * h * (0.30f + intensity * 0.75f) * envelope
             bolt.lineTo(x, centerY + displacement)
         }
