@@ -685,6 +685,7 @@ private fun PreampRow(viewModel: EqViewModel) {
         }
         SpectrumMiniVisualizer(
             spectrum = viewModel.spectrum,
+            isEngineRunning = viewModel.isEngineRunning,
             modifier = Modifier.width(116.dp).height(48.dp)
         )
     }
@@ -693,6 +694,7 @@ private fun PreampRow(viewModel: EqViewModel) {
 @Composable
 private fun SpectrumMiniVisualizer(
     spectrum: FloatArray,
+    isEngineRunning: Boolean,
     modifier: Modifier = Modifier
 ) {
     val motion by rememberInfiniteTransition(label = "zeus-lightning")
@@ -719,7 +721,7 @@ private fun SpectrumMiniVisualizer(
     val lowCount = (count * 0.18f).toInt().coerceAtLeast(1)
     lowEnergy = (lowEnergy / lowCount).coerceIn(0f, 1f)
     val hasMusic = fullEnergy > 0.035f || lowEnergy > 0.055f
-    val engineOn = true // The parent only displays this indicator while the Zeus EQ screen is active.
+    val engineOn = isEngineRunning
     val intensity = if (hasMusic) (0.20f + fullEnergy * 0.65f + lowEnergy * 0.75f).coerceIn(0.2f, 1f) else 0.18f
 
     Canvas(
