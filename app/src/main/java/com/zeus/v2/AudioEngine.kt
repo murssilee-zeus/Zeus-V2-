@@ -30,7 +30,7 @@ class AudioEngine(private val context: Context) {
 
     private var atmosEngine: ZeusAtmosEngine? = null
     private var zeusMbc: ZeusMultibandCompressor? = null
-    private var zeusEpicenter: ZeusEpicenter? = null
+    private var zeusEpicenter: ZeusEpicenterQuad? = null
     private var zeusDynamicEpicenter: ZeusDynamicEpicenter? = null
     private var zeusBassEvolution: ZeusBassEvolution? = null
     private var zeusHiResImpact: ZeusHiResImpact? = null
@@ -240,7 +240,7 @@ class AudioEngine(private val context: Context) {
         applyHiResBassStages()
 
         zeusEpicenter =
-            ZeusEpicenter(sampleRate).also {
+            ZeusEpicenterQuad(sampleRate).also {
                 // Hybrid Hi-Res + Epicenter: only the independent low-frequency
                 // exciter is allowed to touch the Hi-Res PCM route.
                 it.enabled = isEpicenterActive()
@@ -1362,7 +1362,7 @@ class AudioEngine(private val context: Context) {
     }
 
     private fun applyEpicenter(
-        target: ZeusEpicenter? = zeusEpicenter
+        target: ZeusEpicenterQuad? = zeusEpicenter
     ) {
         val epicenter = target ?: return
 
