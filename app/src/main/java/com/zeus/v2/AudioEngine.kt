@@ -925,7 +925,7 @@ class AudioEngine(private val context: Context) {
                     lowShelfTag,
                     peakTag,
                     highShelfTag,
-                    settings.subBoost
+                    if (settings.subSismoEnabled) settings.subBoost else 0f
                 )
 
             val n =
@@ -1140,7 +1140,7 @@ class AudioEngine(private val context: Context) {
             // La idea no es simplemente subir un único EQ: se reparte la presión
             // entre subgrave, punch y armónicos para conservar impacto perceptible.
             val amount =
-                settings.bassAmount
+                (if (settings.subSismoEnabled) settings.bassAmount else 0f)
                     .coerceIn(0f, 100f) / 100f
 
             val bassPunch =
