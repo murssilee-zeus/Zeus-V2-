@@ -527,7 +527,7 @@ class AudioEngine(private val context: Context) {
     private fun isEpicenterActive(): Boolean =
         settings.epicenterEnabled && !settings.spatialEnabled && (!hiResEnabled || settings.hiResEpicenterEnabled)
 
-    fun setEpicenterEnabled(enabled: Boolean) { settings.epicenterEnabled = enabled; zeusEpicenter?.let { it.enabled = isEpicenterActive(); applyEpicenter(it) } }
+    fun setEpicenterEnabled(enabled: Boolean) { settings.epicenterEnabled = enabled; zeusEpicenter?.let { it.enabled = isEpicenterActive(); if (!enabled) it.reset(); applyEpicenter(it) } }
 
     fun setSubSismoEnabled(enabled: Boolean) { settings.subSismoEnabled = enabled; applyEq(); applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
 
