@@ -24,6 +24,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
     private val envelopes = FloatArray(4)
     private val phases = DoubleArray(4)
     private val frequencies = floatArrayOf(23f, 35f, 51f, 78f)
+    private var shortScratch = FloatArray(0)
     private val weights = floatArrayOf(1.00f, 0.92f, 0.72f, 0.38f)
     private var amount = 0f
     private var drive = 0f
@@ -105,10 +106,10 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
     fun processStereo(pcm: ShortArray, size: Int = pcm.size) {
         if (!enabled || amount <= 0f) { lastSubRmsDbfs = -120f; return }
         val n = size.coerceIn(0, pcm.size - pcm.size % 2)
-        val floatPcm = FloatArray(n)
-        for (i in 0 until n) floatPcm[i] = pcm[i] / 32768f
-        processStereo(floatPcm, n)
-        for (i in 0 until n) pcm[i] = (floatPcm[i].coerceIn(-1f, 0.999969f) * 32768f).toInt().toShort()
+        if (shortScratch.size < n) shortScratch = FloatArray(n)
+        for (i in 0 until n) shortScratch[i] = pcm[i] / 32768f
+        processStereo(shortScratch, n)
+        for (i in 0 until n) pcm[i] = (shortScratch[i].coerceIn(-1f, 0.999969f) * 32768f).toInt().toShort()
     }
 
     fun reset() {
