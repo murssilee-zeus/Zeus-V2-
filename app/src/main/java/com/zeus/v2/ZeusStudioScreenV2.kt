@@ -327,7 +327,7 @@ private fun ZeusConsoleLandscape(vm:EqViewModel,punch:PunchViewModel){
             Bands(vm)
             // Controles de graves recuperados en la página principal.
             // Se reutilizan los componentes ya existentes para no tocar el motor.
-            SubSismoCard(vm)
+            SubSismoCard(vm,punch)
             PunchCard(punch,vm)
             EpicenterCard(punch)
             SplMeterCard(punch)
@@ -695,10 +695,10 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 @Composable private fun Card(title:String,content:@Composable ColumnScope.()->Unit){Column(Modifier.fillMaxWidth().background(ZSUR,RoundedCornerShape(7.dp)).border(1.dp,ZBR,RoundedCornerShape(7.dp)).padding(horizontal=8.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.width(3.dp).height(13.dp).background(ZP,RoundedCornerShape(2.dp)));Spacer(Modifier.width(6.dp));Text(title,color=ZT,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("●",color=ZP.copy(alpha=.55f),fontSize=7.sp)};content()}}
 @Composable private fun S(label:String,value:Float,range:ClosedFloatingPointRange<Float>,unit:String="",modifier:Modifier=Modifier.fillMaxWidth(),change:(Float)->Unit){Column(modifier){Row{Text(label,color=ZM,fontSize=9.sp,modifier=Modifier.weight(1f));var show by remember{mutableStateOf(false)}; Text(fmt(value)+unit,color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable{show=true}.padding(4.dp)); if(show){NumberDialog(label,value,range.start,range.endInclusive,unit,{change(it);show=false},{show=false})}};Slider(value=value.coerceIn(range.start,range.endInclusive),onValueChange=change,valueRange=range,modifier=Modifier.height(26.dp),colors=SliderDefaults.colors(thumbColor=ZP,activeTrackColor=ZP,inactiveTrackColor=ZGRID))}}
 
-@Composable private fun SubSismoCard(vm:EqViewModel){
+@Composable private fun SubSismoCard(vm:EqViewModel,p:PunchViewModel){
  Card("SUB / SISMO (18Hz - 90Hz)"){
-  Row(verticalAlignment=Alignment.CenterVertically){ Text("MÓDULO",color=ZT,fontSize=9.sp,modifier=Modifier.weight(1f)); Switch(checked=vm.subSismoEnabled,onCheckedChange=vm::updateSubSismoEnabled) }
-  Text(if(vm.subSismoEnabled) "Graves profundos · frecuencia independiente" else "SUB / SISMO APAGADO",color=ZM,fontSize=9.sp)
+  Row(verticalAlignment=Alignment.CenterVertically){ Text("MÓDULO",color=ZT,fontSize=9.sp,modifier=Modifier.weight(1f)); Switch(checked=p.subSismoEnabled,onCheckedChange=p::updateSubSismoEnabled) }
+  Text(if(p.subSismoEnabled) "Graves profundos · frecuencia independiente" else "SUB / SISMO APAGADO",color=ZM,fontSize=9.sp)
   S("POWER",vm.subBoost,0f..12f," dB"){vm.subBoost=it}
   S("FREQ",vm.subFrequencyHz,18f..90f," Hz"){vm.subFrequencyHz=it}
   Text("SUB/SISMO → MBC → PUNCH → LIMITER",color=ZM,fontSize=8.sp)
