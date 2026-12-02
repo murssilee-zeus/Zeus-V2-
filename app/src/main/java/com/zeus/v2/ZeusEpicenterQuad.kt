@@ -1,0 +1,120 @@
+package com.zeus.v2
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tanh
+
+/**
+ * Four parallel Epicenter exciters. Every detector reads the untouched input
+ * mono signal; generated components are summed once into a centered L/R bus.
+ */
+class ZeusEpicenterQuad(private val sampleRate: Int) {
+    @Volatile var enabled: Boolean = true
+    @Volatile var lastSubRmsDbfs: Float = -120f
+        private set
+
+    @Volatile var headphoneMode: Boolean = false
+        set(value) { if (field != value) { field = value; reset() } }
+
+    private val detectors = Array(4) { Biquad(sampleRate) }
+    private val envelopes = FloatArray(4)
+    private val phases = DoubleArray(4)
+    private val frequencies = floatArrayOf(23f, 35f, 51f, 78f)
+    private val weights = floatArrayOf(1.00f, 0.92f, 0.72f, 0.38f)
+    private var amount = 0f
+    private var drive = 0f
+    private var depth = 0f
+    private var harmonics = 0f
+    private var targetInfrabassHz = 23f
+    private var sweepHz = 80f
+
+    fun configure(
+        epicenterPercent: Float,
+        drivePercent: Float,
+        depthPercent: Float,
+        harmonicsPercent: Float,
+        frequencyHz: Float,
+        sweepHz: Float
+    ) {
+        amount = epicenterPercent.coerceIn(0f, 100f) / 100f
+        drive = drivePercent.coerceIn(0f, 100f) / 100f
+        depth = depthPercent.coerceIn(0f, 100f) / 100f
+        harmonics = harmonicsPercent.coerceIn(0f, 100f) / 100f
+        targetInfrabassHz = frequencyHz.coerceIn(18f, 28f)
+        this.sweepHz = sweepHz.coerceIn(60f, 100f)
+        frequencies[0] = targetInfrabassHz
+        frequencies[1] = 35f
+        frequencies[2] = 51f
+        frequencies[3] = 78f.coerceAtMost(this.sweepHz)
+        val centers = floatArrayOf(23f, 35f, 51f, ((60f + this.sweepHz) * 0.5f).coerceIn(60f, 100f))
+        val qs = floatArrayOf(1.15f, 1.05f, 1.0f, 0.9f)
+        for (i in 0..3) detectors[i].bandPass(centers[i], qs[i])
+    }
+
+    fun processStereo(pcm: FloatArray, size: Int = pcm.size) {
+        if (!enabled || amount <= 0f) { lastSubRmsDbfs = -120f; return }
+        val n = size.coerceIn(0, pcm.size - pcm.size % 2)
+        val sr = sampleRate.coerceAtLeast(8000).toDouble()
+        val attack = (1.0 - exp(-1.0 / (sr * 0.009))).toFloat()
+        val release = (1.0 - exp(-1.0 / (sr * (0.19 + depth * 0.38)))).toFloat()
+        val driveScale = 18f + drive * 34f
+        val masterGain = (0.38f + amount * 1.20f + drive * 0.72f) *
+            (if (headphoneMode) 0.48f else 1f)
+        var energy = 0.0
+        var count = 0
+
+        for (i in 0 until n step 2) {
+            // All four detector branches receive exactly the same dry source.
+            val left = pcm[i]
+            val right = pcm[i + 1]
+            val sourceMono = (left + right) * 0.5f
+            var generated = 0f
+            for (motor in 0..3) {
+                val bandEnergy = abs(detectors[motor].process(sourceMono))
+                val coeff = if (bandEnergy > envelopes[motor]) attack else release
+                envelopes[motor] += coeff * (bandEnergy - envelopes[motor])
+                val excitation = (envelopes[motor] * driveScale).coerceIn(0f, 1f)
+                phases[motor] += 2.0 * PI * frequencies[motor] / sr
+                if (phases[motor] >= 2.0 * PI) phases[motor] -= 2.0 * PI
+                val oscillator = sin(phases[motor]).toFloat()
+                generated += oscillator * excitation * weights[motor]
+            }
+
+            // Energy-normalized parallel sum, followed by one shared soft limiter.
+            val normalized = generated * 0.5f * masterGain * (0.82f + depth * 0.48f)
+            val harmonicTexture = normalized * abs(normalized) * harmonics * 0.30f
+            val summed = tanh((normalized + harmonicTexture).toDouble()).toFloat()
+            // One common gain for L/R preserves a stable phantom-center sub channel.
+            val positiveHeadroom = minOf(0.985f - left, 0.985f - right).coerceAtLeast(0f)
+            val negativeHeadroom = maxOf(-0.985f - left, -0.985f - right).coerceAtMost(0f)
+            val safe = summed.coerceIn(negativeHeadroom, positiveHeadroom)
+            pcm[i] = (left + safe).coerceIn(-1f, 1f)
+            pcm[i + 1] = (right + safe).coerceIn(-1f, 1f)
+            energy += safe.toDouble() * safe
+            count++
+        }
+        lastSubRmsDbfs = if (count > 0 && energy > 0.0)
+            (20.0 * log10(sqrt(energy / count))).toFloat().coerceIn(-120f, 0f)
+        else -120f
+    }
+
+    fun processStereo(pcm: ShortArray, size: Int = pcm.size) {
+        if (!enabled || amount <= 0f) { lastSubRmsDbfs = -120f; return }
+        val n = size.coerceIn(0, pcm.size - pcm.size % 2)
+        val floatPcm = FloatArray(n)
+        for (i in 0 until n) floatPcm[i] = pcm[i] / 32768f
+        processStereo(floatPcm, n)
+        for (i in 0 until n) pcm[i] = (floatPcm[i].coerceIn(-1f, 0.999969f) * 32768f).toInt().toShort()
+    }
+
+    fun reset() {
+        detectors.forEach { it.reset() }
+        envelopes.fill(0f)
+        phases.fill(0.0)
+        lastSubRmsDbfs = -120f
+    }
+}
