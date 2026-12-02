@@ -697,7 +697,8 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 
 @Composable private fun SubSismoCard(vm:EqViewModel){
  Card("SUB / SISMO (18Hz - 90Hz)"){
-  Text("Graves profundos · frecuencia independiente",color=ZM,fontSize=9.sp)
+  Row(verticalAlignment=Alignment.CenterVertically){ Text("MÓDULO",color=ZT,fontSize=9.sp,modifier=Modifier.weight(1f)); Switch(checked=vm.subSismoEnabled,onCheckedChange=vm::updateSubSismoEnabled) }
+  Text(if(vm.subSismoEnabled) "Graves profundos · frecuencia independiente" else "SUB / SISMO APAGADO",color=ZM,fontSize=9.sp)
   S("POWER",vm.subBoost,0f..12f," dB"){vm.subBoost=it}
   S("FREQ",vm.subFrequencyHz,18f..90f," Hz"){vm.subFrequencyHz=it}
   Text("SUB/SISMO → MBC → PUNCH → LIMITER",color=ZM,fontSize=8.sp)
@@ -727,7 +728,8 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 
 @Composable private fun EpicenterCard(p:PunchViewModel){
  Card("EPICENTER · ZEUS BASS"){
-  Text("Grave independiente · sólo ZEUS BASS",color=ZM,fontSize=9.sp)
+  Row(verticalAlignment=Alignment.CenterVertically){ Text("MOTOR CUÁDRUPLE",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); Switch(checked=p.epicenterEnabled,onCheckedChange=p::updateEpicenterEnabled) }
+  Text(if(p.epicenterEnabled) "4 motores paralelos · salida mono centrada" else "EPICENTER APAGADO",color=ZM,fontSize=9.sp)
   Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp), modifier=Modifier.fillMaxWidth()){
    Column(Modifier.weight(1f)){
     Text("SALIDA DE AUDIO",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold)
@@ -743,7 +745,7 @@ private fun AutoEqSafeCard(vm:EqViewModel){
   S("HARMONICS",p.epicenterHarmonics,0f..100f," %"){p.updateEpicenterHarmonics(it)}
   S("SWEEP · DETECCIÓN",p.epicenterSweepHz,40f..140f," Hz"){p.updateEpicenterSweep(it)}
   S("FREQUENCY · SUBGRAVE",p.epicenterFrequencyHz,18f..65f," Hz"){p.updateEpicenterFrequency(it)}
-  Text(if(p.epicenterAmount <= 0f) "OFF · 0 = motor detenido" else "ACTIVO · potencia independiente 0–12",color=if(p.epicenterAmount <= 0f) ZM else ZPK,fontSize=8.sp)
+  Text(if(!p.epicenterEnabled || p.epicenterAmount <= 0f) "OFF · módulo detenido" else "ACTIVO · 4 motores · POWER 0–12",color=if(!p.epicenterEnabled || p.epicenterAmount <= 0f) ZM else ZPK,fontSize=8.sp)
   Text("En HI-RES usa el interruptor EPIC; SPATIAL siempre lo excluye.",color=ZM,fontSize=8.sp)
  }
 }
@@ -759,7 +761,7 @@ private fun AutoEqSafeCard(vm:EqViewModel){
   }
   S("HARMONICS",p.bassHarmonics,0f..100f," %"){p.updateBassHarmonics(it)}
   Spacer(Modifier.height(2.dp))
-  Text("PUNCH",color=ZP,fontSize=11.sp,fontWeight=FontWeight.Bold)
+  Row(verticalAlignment=Alignment.CenterVertically){ Text("BASS PUNCH",color=ZP,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); Switch(checked=p.bassPunchEnabled,onCheckedChange=p::updateBassPunchEnabled) }
   S("Amount",p.amount,0f..100f," %"){p.updatePunchAmount(it)}
   S("Center",p.centerHz,35f..65f," Hz"){p.updatePunchCenter(it)}
   S("Q",p.q,.5f..3f){p.updatePunchQ(it)}
