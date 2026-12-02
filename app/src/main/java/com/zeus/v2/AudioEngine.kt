@@ -525,7 +525,13 @@ class AudioEngine(private val context: Context) {
     }
 
     private fun isEpicenterActive(): Boolean =
-        !settings.spatialEnabled && (!hiResEnabled || settings.hiResEpicenterEnabled)
+        settings.epicenterEnabled && !settings.spatialEnabled && (!hiResEnabled || settings.hiResEpicenterEnabled)
+
+    fun setEpicenterEnabled(enabled: Boolean) { settings.epicenterEnabled = enabled; zeusEpicenter?.let { it.enabled = isEpicenterActive(); applyEpicenter(it) } }
+
+    fun setSubSismoEnabled(enabled: Boolean) { settings.subSismoEnabled = enabled; applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
+
+    fun setBassPunchEnabled(enabled: Boolean) { settings.bassPunchEnabled = enabled; applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
 
     fun setHiResEpicenterEnabled(enabled: Boolean) {
         settings.hiResEpicenterEnabled = enabled
@@ -1138,7 +1144,7 @@ class AudioEngine(private val context: Context) {
                     .coerceIn(0f, 100f) / 100f
 
             val bassPunch =
-                settings.bassPunch
+                (if (settings.bassPunchEnabled) settings.bassPunch else 0f)
                     .coerceIn(0f, 100f)
 
             val harmonics =
@@ -1146,7 +1152,7 @@ class AudioEngine(private val context: Context) {
                     .coerceIn(0f, 100f) / 100f
 
             val subBoostVal =
-                settings.subBoost
+                (if (settings.subSismoEnabled) settings.subBoost else 0f)
                     .coerceIn(0f, 12f)
 
             val center =
@@ -1337,17 +1343,17 @@ class AudioEngine(private val context: Context) {
 
     private fun applyBassEvolution(target: ZeusBassEvolution? = zeusBassEvolution) {
         target?.configure(
-            rumblePercent = settings.bassAmount,
-            punchPercent = settings.bassPunch,
-            enabled = pipelineEnabled && !hiResEnabled && !settings.spatialEnabled
+            rumblePercent = if (settings.subSismoEnabled) settings.bassAmount else 0f,
+            punchPercent = if (settings.bassPunchEnabled) settings.bassPunch else 0f,
+            enabled = pipelineEnabled && !hiResEnabled && !settings.spatialEnabled && (settings.subSismoEnabled || settings.bassPunchEnabled)
         )
     }
 
     private fun applyHiResBassStages() {
         val active = pipelineEnabled && !hiResEnabled && !settings.spatialEnabled
-        zeusHiResImpact?.configure(if (active) settings.bassPunch else 0f)
+        zeusHiResImpact?.configure(if (active && settings.bassPunchEnabled) settings.bassPunch else 0f)
         zeusSubSismi?.configure(
-            amountPercent = if (active) settings.bassAmount else 0f,
+            amountPercent = if (active && settings.subSismoEnabled) settings.bassAmount else 0f,
             frequencyHz = bassFrequencyHz,
             mono = settings.bassMono
         )
