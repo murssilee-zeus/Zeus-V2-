@@ -394,7 +394,7 @@ private fun ModeTile(title:String,subtitle:String,accent:Color,active:Boolean,mo
    Filters(vm); BandEdit(vm); Presets(vm,punch); Bands(vm)
   }
   Column(Modifier.weight(.9f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
-   SubSismoCard(vm); PunchCard(punch,vm); EpicenterCard(punch)
+   SubSismoCard(vm,punch); PunchCard(punch,vm); EpicenterCard(punch)
             SplMeterCard(punch); SpatialCard(vm); Pipe(vm)
   }
  }
@@ -506,7 +506,7 @@ private fun HarmanTargetsCard(vm:EqViewModel){
 
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.Top){
    Column(Modifier.weight(1f)){
-    SubSismoCard(vm)
+    SubSismoCard(vm,punch)
    }
    Column(Modifier.weight(1.15f)){ PunchCard(punch,vm); EpicenterCard(punch)
             SplMeterCard(punch); SpatialCard(vm) }
