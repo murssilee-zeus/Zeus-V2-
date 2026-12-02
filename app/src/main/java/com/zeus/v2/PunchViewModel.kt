@@ -47,7 +47,7 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
     var epicenterDrive by mutableFloatStateOf(0f)
     var epicenterDepth by mutableFloatStateOf(0f)
     var epicenterHarmonics by mutableFloatStateOf(0f)
-    var epicenterFrequencyHz by mutableFloatStateOf(36f)
+    var epicenterFrequencyHz by mutableFloatStateOf(23f)
         private set
     var epicenterSweepHz by mutableFloatStateOf(72f)
         private set
