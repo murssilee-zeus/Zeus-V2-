@@ -529,7 +529,7 @@ class AudioEngine(private val context: Context) {
 
     fun setEpicenterEnabled(enabled: Boolean) { settings.epicenterEnabled = enabled; zeusEpicenter?.let { it.enabled = isEpicenterActive(); applyEpicenter(it) } }
 
-    fun setSubSismoEnabled(enabled: Boolean) { settings.subSismoEnabled = enabled; applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
+    fun setSubSismoEnabled(enabled: Boolean) { settings.subSismoEnabled = enabled; applyEq(); applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
 
     fun setBassPunchEnabled(enabled: Boolean) { settings.bassPunchEnabled = enabled; applyBassEvolution(); applyHiResBassStages(); applyPostEq() }
 
