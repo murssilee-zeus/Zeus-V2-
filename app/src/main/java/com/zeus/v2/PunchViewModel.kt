@@ -53,6 +53,12 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var epicenterHeadphoneMode by mutableStateOf(false)
         private set
+    var epicenterEnabled by mutableStateOf(true)
+        private set
+    var subSismoEnabled by mutableStateOf(true)
+        private set
+    var bassPunchEnabled by mutableStateOf(true)
+        private set
 
     var meterMasterRmsDbfs by mutableFloatStateOf(-120f)
         private set
@@ -77,6 +83,9 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
     fun updateBassFrequency(value: Float) { bassFrequencyHz = value.coerceIn(25f, 120f) }
     fun updateBassMono(value: Boolean) { bassMono = value }
     fun updateBassHarmonics(value: Float) { bassHarmonics = value.coerceIn(0f, 100f) }
+    fun updateEpicenterEnabled(value: Boolean) { epicenterEnabled = value }
+    fun updateSubSismoEnabled(value: Boolean) { subSismoEnabled = value }
+    fun updateBassPunchEnabled(value: Boolean) { bassPunchEnabled = value }
     fun updateEpicenterAmount(value: Float) { epicenterAmount = value.coerceIn(0f, 12f) }
     fun updateEpicenterDrive(value: Float) { epicenterDrive = value.coerceIn(0f, 100f) }
     fun updateEpicenterDepth(value: Float) { epicenterDepth = value.coerceIn(0f, 100f) }
@@ -102,6 +111,9 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
         epicenterFrequencyHz = prefs.getFloat(KEY_EPIC_FREQ, 36f).coerceIn(18f, 65f)
         epicenterSweepHz = prefs.getFloat(KEY_EPIC_SWEEP, 72f).coerceIn(40f, 140f)
         epicenterHeadphoneMode = prefs.getBoolean(KEY_EPIC_HEADPHONE_MODE, false)
+        epicenterEnabled = prefs.getBoolean("epicenter_enabled", true)
+        subSismoEnabled = prefs.getBoolean("sub_sismo_enabled", true)
+        bassPunchEnabled = prefs.getBoolean("bass_punch_enabled", true)
     }
 
     fun save() {
@@ -122,6 +134,9 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
             .putFloat(KEY_EPIC_FREQ, epicenterFrequencyHz)
             .putFloat(KEY_EPIC_SWEEP, epicenterSweepHz)
             .putBoolean(KEY_EPIC_HEADPHONE_MODE, epicenterHeadphoneMode)
+            .putBoolean("epicenter_enabled", epicenterEnabled)
+            .putBoolean("sub_sismo_enabled", subSismoEnabled)
+            .putBoolean("bass_punch_enabled", bassPunchEnabled)
             .apply()
     }
 }
