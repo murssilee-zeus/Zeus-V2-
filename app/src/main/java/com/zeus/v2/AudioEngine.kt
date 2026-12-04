@@ -656,8 +656,8 @@ class AudioEngine(private val context: Context) {
         settings.epicenterDrive = drive.coerceIn(0f, 100f)
         settings.epicenterDepth = depth.coerceIn(0f, 100f)
         settings.epicenterHarmonics = harmonics.coerceIn(0f, 100f)
-        settings.epicenterFrequency = frequency.coerceIn(18f, 65f)
-        settings.epicenterSweep = sweep.coerceIn(40f, 140f)
+        settings.epicenterFrequency = frequency.coerceIn(18f, 150f)
+        settings.epicenterSweep = sweep.coerceIn(30f, 200f)
         zeusEpicenter?.let { applyEpicenter(it) }
     }
 
