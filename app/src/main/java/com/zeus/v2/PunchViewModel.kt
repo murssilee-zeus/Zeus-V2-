@@ -90,8 +90,8 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
     fun updateEpicenterDrive(value: Float) { epicenterDrive = value.coerceIn(0f, 100f) }
     fun updateEpicenterDepth(value: Float) { epicenterDepth = value.coerceIn(0f, 100f) }
     fun updateEpicenterHarmonics(value: Float) { epicenterHarmonics = value.coerceIn(0f, 100f) }
-    fun updateEpicenterFrequency(value: Float) { epicenterFrequencyHz = value.coerceIn(18f, 28f) }
-    fun updateEpicenterSweep(value: Float) { epicenterSweepHz = value.coerceIn(60f, 100f) }
+    fun updateEpicenterFrequency(value: Float) { epicenterFrequencyHz = value.coerceIn(18f, 150f) }
+    fun updateEpicenterSweep(value: Float) { epicenterSweepHz = value.coerceIn(30f, 200f) }
     fun updateEpicenterHeadphoneMode(value: Boolean) { epicenterHeadphoneMode = value }
 
     fun loadSaved() {
@@ -108,8 +108,8 @@ class PunchViewModel(application: Application) : AndroidViewModel(application) {
         epicenterDrive = prefs.getFloat(KEY_EPIC_DRIVE, 0f).coerceIn(0f, 100f)
         epicenterDepth = prefs.getFloat(KEY_EPIC_DEPTH, 0f).coerceIn(0f, 100f)
         epicenterHarmonics = prefs.getFloat(KEY_EPIC_HARMONICS, 0f).coerceIn(0f, 100f)
-        epicenterFrequencyHz = prefs.getFloat(KEY_EPIC_FREQ, 23f).coerceIn(18f, 28f)
-        epicenterSweepHz = prefs.getFloat(KEY_EPIC_SWEEP, 80f).coerceIn(60f, 100f)
+        epicenterFrequencyHz = prefs.getFloat(KEY_EPIC_FREQ, 23f).coerceIn(18f, 150f)
+        epicenterSweepHz = prefs.getFloat(KEY_EPIC_SWEEP, 80f).coerceIn(30f, 200f)
         epicenterHeadphoneMode = prefs.getBoolean(KEY_EPIC_HEADPHONE_MODE, false)
         epicenterEnabled = prefs.getBoolean("epicenter_enabled", true)
         subSismoEnabled = prefs.getBoolean("sub_sismo_enabled", true)
