@@ -45,14 +45,23 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         drive = drivePercent.coerceIn(0f, 100f) / 100f
         depth = depthPercent.coerceIn(0f, 100f) / 100f
         harmonics = harmonicsPercent.coerceIn(0f, 100f) / 100f
-        targetInfrabassHz = frequencyHz.coerceIn(18f, 28f)
-        this.sweepHz = sweepHz.coerceIn(60f, 100f)
+        // The Subgrave control sets the fundamental synthesized bass pitch.
+        // The four motors remain independent and are distributed above that pitch.
+        targetInfrabassHz = frequencyHz.coerceIn(18f, 150f)
+        this.sweepHz = sweepHz.coerceIn(30f, 200f)
         frequencies[0] = targetInfrabassHz
-        frequencies[1] = 35f
-        frequencies[2] = 51f
-        frequencies[3] = 78f.coerceAtMost(this.sweepHz)
-        val centers = floatArrayOf(23f, 35f, 51f, ((60f + this.sweepHz) * 0.5f).coerceIn(60f, 100f))
-        val qs = floatArrayOf(1.15f, 1.05f, 1.0f, 0.9f)
+        frequencies[1] = (targetInfrabassHz * 1.35f).coerceAtMost(200f)
+        frequencies[2] = (targetInfrabassHz * 1.75f).coerceAtMost(200f)
+        frequencies[3] = (targetInfrabassHz * 2.20f).coerceAtMost(200f)
+
+        // Four detector windows cover the selected musical-bass sweep range.
+        val centers = floatArrayOf(
+            30f.coerceAtMost(this.sweepHz),
+            (this.sweepHz * 0.42f).coerceAtLeast(30f),
+            (this.sweepHz * 0.68f).coerceAtLeast(30f),
+            this.sweepHz
+        )
+        val qs = floatArrayOf(1.10f, 0.95f, 0.90f, 0.85f)
         for (i in 0..3) detectors[i].bandPass(centers[i], qs[i])
     }
 
@@ -61,8 +70,10 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         val n = size.coerceIn(0, pcm.size - pcm.size % 2)
         val sr = sampleRate.coerceAtLeast(8000).toDouble()
         val attack = (1.0 - exp(-1.0 / (sr * 0.009))).toFloat()
-        val release = (1.0 - exp(-1.0 / (sr * (0.19 + depth * 0.38)))).toFloat()
-        val driveScale = 18f + drive * 34f
+        // A longer, depth-linked release lets the seismic tail breathe
+        // without leaving a permanent low-frequency drone.
+        val release = (1.0 - exp(-1.0 / (sr * (0.28 + depth * 0.55)))).toFloat()
+        val driveScale = 24f + drive * 44f
         val masterGain = (0.38f + amount * 1.20f + drive * 0.72f) *
             (if (headphoneMode) 0.48f else 1f)
         var energy = 0.0
@@ -78,7 +89,11 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
                 val bandEnergy = abs(detectors[motor].process(sourceMono))
                 val coeff = if (bandEnergy > envelopes[motor]) attack else release
                 envelopes[motor] += coeff * (bandEnergy - envelopes[motor])
-                val excitation = (envelopes[motor] * driveScale).coerceIn(0f, 1f)
+                // Hybrid linear + soft-knee detector: more responsive to quiet bass
+                // details, while retaining proportional drive on strong transients.
+                val env = envelopes[motor].coerceAtLeast(0f)
+                val softKnee = sqrt(env) * (0.18f + drive * 0.18f)
+                val excitation = (env * driveScale + softKnee).coerceIn(0f, 1f)
                 phases[motor] += 2.0 * PI * frequencies[motor] / sr
                 if (phases[motor] >= 2.0 * PI) phases[motor] -= 2.0 * PI
                 val oscillator = sin(phases[motor]).toFloat()
