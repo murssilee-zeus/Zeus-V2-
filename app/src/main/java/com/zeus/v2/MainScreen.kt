@@ -38,6 +38,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import android.widget.VideoView
+import java.io.File
 import kotlin.math.ln
 
 private val BG = Color(0xFF0B0B0C)
@@ -692,8 +696,62 @@ private fun PreampRow(viewModel: EqViewModel) {
 }
 
 @Composable
-// Zeus lightning visualizer: animated electric arc driven by the live spectrum.
+// Reproduce el clip local sin audio mientras ZEUS está activo.
+// Si el archivo no se puede preparar, conserva el visualizador vectorial anterior.
 private fun SpectrumMiniVisualizer(
+    spectrum: FloatArray,
+    isEngineRunning: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val videoFile = remember(context) {
+        runCatching {
+            File(context.cacheDir, "zeus_lightning_loop.mp4").also { file ->
+                if (!file.exists() || file.length() == 0L) {
+                    context.assets.open("ui_reference/20261206_130541_0000.mp4").use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
+    if (videoFile == null) {
+        SpectrumFallbackLightning(spectrum, isEngineRunning, modifier)
+    } else {
+        val videoView = remember(context, videoFile) {
+            VideoView(context).apply {
+                setVideoPath(videoFile.absolutePath)
+                setOnPreparedListener { player ->
+                    player.isLooping = true
+                    player.setVolume(0f, 0f)
+                }
+            }
+        }
+        AndroidView(
+            factory = { videoView },
+            modifier = modifier
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color(0xFF050B18))
+                .border(1.dp, Color(0xFF174A8D), RoundedCornerShape(7.dp)),
+            update = { view ->
+                if (isEngineRunning) {
+                    if (!view.isPlaying) view.start()
+                } else {
+                    if (view.isPlaying) view.pause()
+                    view.seekTo(0)
+                }
+            }
+        )
+        DisposableEffect(videoView) {
+            onDispose { videoView.stopPlayback() }
+        }
+    }
+}
+
+@Composable
+// Respaldo ligero si el video no está disponible o no puede copiarse a caché.
+private fun SpectrumFallbackLightning(
     spectrum: FloatArray,
     isEngineRunning: Boolean,
     modifier: Modifier = Modifier
