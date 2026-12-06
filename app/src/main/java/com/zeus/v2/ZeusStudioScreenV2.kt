@@ -360,6 +360,10 @@ private fun ZeusConsoleLandscape(vm:EqViewModel,punch:PunchViewModel){
                 Text(if(vm.isEngineRunning)"ZEUS ENGINE ACTIVE" else "ZEUS ENGINE READY",color=if(vm.isEngineRunning)ZG else ZM,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 Spacer(Modifier.height(6.dp)); Text("EQ Graph integrado en esta prueba.",color=ZM,fontSize=9.sp)
             }
+            Card("CRÉDITOS"){
+                Text("MurssiLee",color=ZT,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text("E-mail: zeuseqpro18@gmail.com",color=ZM,fontSize=9.sp)
+            }
         }
     }
 }
