@@ -7,9 +7,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
-import android.media.MediaPlayer
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -18,16 +15,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -58,16 +57,10 @@ class MainActivity : ComponentActivity() {
                 var showSplash by remember { mutableStateOf(true) }
                 if (showSplash) {
                     ZeusSplash {
-                        // Give SurfaceView/MediaPlayer a moment to detach before building
-                        // the full Compose console. This avoids the splash-to-UI crash.
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                            if (!isFinishing && !isDestroyed) {
-                                showSplash = false
-                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                    if (!isFinishing && !isDestroyed) requestNeededPermissions()
-                                }, 250L)
-                            }
-                        }, 120L)
+                        if (!isFinishing && !isDestroyed) {
+                            showSplash = false
+                            requestNeededPermissions()
+                        }
                     }
                 } else {
                     ComposeRoot()
@@ -81,90 +74,24 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ZeusSplash(onFinished: () -> Unit) {
-        val context = this
-        val finished = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-        val finishOnce = remember(onFinished) {
-            {
-                if (finished.compareAndSet(false, true)) {
-                    context.runOnUiThread { onFinished() }
-                }
+        val splashBitmap = remember {
+            assets.open("ui_reference/zeus_splash.jpg").use { input ->
+                android.graphics.BitmapFactory.decodeStream(input)
             }
         }
-
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            AndroidView(
-                factory = {
-                    SurfaceView(context).apply {
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        holder.addCallback(object : SurfaceHolder.Callback {
-                            private var player: MediaPlayer? = null
-                            private var tempVideo: java.io.File? = null
-                            private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-
-                            override fun surfaceCreated(surface: SurfaceHolder) {
-                                Thread {
-                                    runCatching {
-                                        val file = java.io.File(context.cacheDir, "zeus_splash.mp4")
-                                        context.assets.open(
-                                            "ui_reference/Screen_Recording_20261002_100912_Google_1.mp4"
-                                        ).use { input ->
-                                            java.io.FileOutputStream(file).use { output -> input.copyTo(output) }
-                                        }
-                                        tempVideo = file
-                                        context.runOnUiThread {
-                                            if (finished.get()) return@runOnUiThread
-                                            player = MediaPlayer().apply {
-                                                setDataSource(file.absolutePath)
-                                                setDisplay(surface)
-                                                isLooping = false
-                                                setOnPreparedListener { mp ->
-                                                    if (!finished.get()) {
-                                                        mp.start()
-                                                        handler.postDelayed({ finishOnce() }, 3500L)
-                                                    }
-                                                }
-                                                setOnCompletionListener { finishOnce() }
-                                                setOnErrorListener { _, what, extra ->
-                                                    android.util.Log.e("ZeusSplash", "Video error what=$what extra=$extra")
-                                                    finishOnce()
-                                                    true
-                                                }
-                                                prepareAsync()
-                                            }
-                                        }
-                                    }.onFailure { error ->
-                                        android.util.Log.e("ZeusSplash", "Could not load splash video", error)
-                                        finishOnce()
-                                    }
-                                }.start()
-                            }
-
-                            override fun surfaceChanged(
-                                surface: SurfaceHolder,
-                                format: Int,
-                                width: Int,
-                                height: Int
-                            ) = Unit
-
-                            override fun surfaceDestroyed(surface: SurfaceHolder) {
-                                handler.removeCallbacksAndMessages(null)
-                                player?.runCatching {
-                                    if (isPlaying) stop()
-                                    reset()
-                                    release()
-                                }
-                                player = null
-                                tempVideo?.delete()
-                                tempVideo = null
-                            }
-                        })
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+        LaunchedEffect(Unit) {
+            delay(1800L)
+            onFinished()
+        }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (splashBitmap != null) {
+                Image(
+                    bitmap = splashBitmap.asImageBitmap(),
+                    contentDescription = "ZEUS EQ PRO 18",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
         }
     }
 
