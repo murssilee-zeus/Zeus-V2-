@@ -260,6 +260,7 @@ fun MainScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -389,16 +390,20 @@ private fun EqualizerScreen(viewModel: EqViewModel, modifier: Modifier = Modifie
     val band = viewModel.selectedBand()
     val scroll = rememberScrollState()
 
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .horizontalScroll(scroll),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val compactPhoneLayout = maxWidth < 520.dp
+        val firstColumnWidth = if (compactPhoneLayout) maxWidth else 430.dp
+
+        Row(
+            modifier = Modifier.fillMaxSize().horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .widthIn(min = 430.dp, max = 620.dp),
+            modifier = if (compactPhoneLayout) {
+                Modifier.width(firstColumnWidth).fillMaxHeight()
+            } else {
+                Modifier.fillMaxHeight().widthIn(min = 430.dp, max = 620.dp)
+            },
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PanelHeader("EQUALIZER", "Respuesta y bandas")
@@ -419,6 +424,8 @@ private fun EqualizerScreen(viewModel: EqViewModel, modifier: Modifier = Modifie
             )
             BandSelectorRow(viewModel)
             PresetRow(viewModel)
+            // Preamp y rayo quedan visibles en la primera vista de teléfonos.
+            PreampRow(viewModel)
         }
 
         Column(
@@ -443,7 +450,6 @@ private fun EqualizerScreen(viewModel: EqViewModel, modifier: Modifier = Modifie
             } else {
                 EmptyPanel("Selecciona una banda para editar Freq, Gain y Q")
             }
-            PreampRow(viewModel)
         }
 
         Column(
@@ -690,14 +696,13 @@ private fun PreampRow(viewModel: EqViewModel) {
         SpectrumMiniVisualizer(
             spectrum = viewModel.spectrum,
             isEngineRunning = viewModel.isEngineRunning,
-            modifier = Modifier.width(116.dp).height(48.dp)
+            modifier = Modifier.width(88.dp).height(52.dp)
         )
     }
 }
 
 @Composable
 // Reproduce el clip local sin audio mientras ZEUS está activo.
-// Si el archivo no se puede preparar, conserva el visualizador vectorial anterior.
 private fun SpectrumMiniVisualizer(
     spectrum: FloatArray,
     isEngineRunning: Boolean,
@@ -715,17 +720,25 @@ private fun SpectrumMiniVisualizer(
             }
         }.getOrNull()
     }
+    var videoFailed by remember(videoFile) { mutableStateOf(false) }
+    val engineRunningState = rememberUpdatedState(isEngineRunning)
 
-    if (videoFile == null) {
+    if (videoFile == null || videoFailed) {
         SpectrumFallbackLightning(spectrum, isEngineRunning, modifier)
     } else {
         val videoView = remember(context, videoFile) {
             VideoView(context).apply {
-                setVideoPath(videoFile.absolutePath)
+                setMediaController(null)
                 setOnPreparedListener { player ->
                     player.isLooping = true
                     player.setVolume(0f, 0f)
+                    if (engineRunningState.value) start()
                 }
+                setOnErrorListener { _, _, _ ->
+                    videoFailed = true
+                    true
+                }
+                setVideoPath(videoFile.absolutePath)
             }
         }
         AndroidView(
