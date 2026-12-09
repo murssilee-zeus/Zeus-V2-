@@ -56,9 +56,9 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         // Four distinct detector windows. The previous 30 Hz floor made
         // motors 1 and 2 use the same detector for common sweep settings.
         val centers = floatArrayOf(
-            (this.sweepHz * 0.30f).coerceIn(18f, this.sweepHz),
-            (this.sweepHz * 0.48f).coerceIn(24f, this.sweepHz),
-            (this.sweepHz * 0.72f).coerceIn(32f, this.sweepHz),
+            minOf(this.sweepHz, maxOf(18f, this.sweepHz * 0.30f)),
+            minOf(this.sweepHz, maxOf(18f, this.sweepHz * 0.48f)),
+            minOf(this.sweepHz, maxOf(18f, this.sweepHz * 0.72f)),
             this.sweepHz
         )
         val qs = floatArrayOf(0.95f, 0.90f, 0.85f, 0.80f)
