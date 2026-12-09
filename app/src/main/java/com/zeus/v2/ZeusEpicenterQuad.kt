@@ -107,11 +107,8 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
 
             // Soft-clip L/R independently instead of hard-gating the shared
             // sub signal when either source channel is near full scale.
-            val clipNorm = tanh(1.02)
-            pcm[i] = (tanh(((left + summed) * 1.02f).toDouble()) / clipNorm).toFloat()
-                .coerceIn(-1f, 1f)
-            pcm[i + 1] = (tanh(((right + summed) * 1.02f).toDouble()) / clipNorm).toFloat()
-                .coerceIn(-1f, 1f)
+            pcm[i] = softClip(left + summed)
+            pcm[i + 1] = softClip(right + summed)
 
             energy += summed.toDouble() * summed
             count++
@@ -129,6 +126,14 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         for (i in 0 until n) shortScratch[i] = pcm[i] / 32768f
         processStereo(shortScratch, n)
         for (i in 0 until n) pcm[i] = (shortScratch[i].coerceIn(-1f, 0.999969f) * 32768f).toInt().toShort()
+    }
+
+    private fun softClip(value: Float): Float {
+        val magnitude = abs(value)
+        if (magnitude <= 0.92f) return value
+        val shaped = 0.92f + 0.08f *
+            (tanh(((magnitude - 0.92f) / 0.08f).toDouble()).toFloat() / tanh(1.0).toFloat())
+        return if (value < 0f) -shaped else shaped
     }
 
     fun reset() {
