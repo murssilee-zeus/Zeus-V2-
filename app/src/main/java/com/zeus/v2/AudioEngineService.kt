@@ -30,6 +30,8 @@ class AudioEngineService : Service() {
         private set
     @Volatile
     private var pcmPlayback: ZeusPcmPlaybackEngine? = null
+    @Volatile
+    private var policyPlayback: ZeusAudioPolicyLoopbackEngine? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var initializing = false
 
@@ -91,9 +93,30 @@ class AudioEngineService : Service() {
                 audioEngine = engine
 
                 var pcmStarted = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                    projectionData != null &&
-                    resultCode > 0
+                var policyStarted = false
+
+                // Prefer the privileged LOOP_BACK-only route when Shizuku is
+                // authorized. It captures Tidal by UID and does not set RENDER.
+                if (ZeusShizukuBridge.isAuthorized()) {
+                    try {
+                        val route = ZeusAudioPolicyLoopbackEngine(this, engine, 48000)
+                        if (route.start()) {
+                            policyPlayback = route
+                            pcmStarted = true
+                            policyStarted = true
+                        }
+                    } catch (t: Throwable) {
+                        android.util.Log.e(
+                            "ZeusSvc",
+                            "AudioPolicy loopback init: " + android.util.Log.getStackTraceString(t)
+                        )
+                    }
+                }
+
+                // Safe fallback: conventional playback capture remains available
+                // when the privileged policy cannot be registered.
+                if (!policyStarted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    projectionData != null && resultCode > 0
                 ) {
                     try {
                         val manager = getSystemService(MediaProjectionManager::class.java)
@@ -116,7 +139,11 @@ class AudioEngineService : Service() {
                 }
 
                 mainHandler.post {
-                    if (pcmStarted) {
+                    if (policyStarted) {
+                        updateNotification(
+                            "Zeus activo • AudioPolicy LOOPBACK → PCM Float → DSP"
+                        )
+                    } else if (pcmStarted) {
                         updateNotification(
                             "Zeus activo • PCM IN → Atmos DSP → PCM OUT"
                         )
@@ -143,6 +170,8 @@ class AudioEngineService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
+        policyPlayback?.stop()
+        policyPlayback = null
         pcmPlayback?.stop()
         pcmPlayback = null
         audioEngine?.release()
