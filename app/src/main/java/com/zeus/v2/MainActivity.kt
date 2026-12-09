@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
     private var audioService: AudioEngineService? = null
@@ -40,6 +41,14 @@ class MainActivity : ComponentActivity() {
         override fun onServiceDisconnected(name: ComponentName?) { audioService = null; bound = false }
     }
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { p -> if (!p.values.all { it }) Toast.makeText(this, "Se necesitan permisos de audio para el procesamiento y Spectrum en tiempo real", Toast.LENGTH_LONG).show() }
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
+        if (requestCode == ZeusShizukuBridge.REQUEST_CODE) {
+            val vm = pendingEngineVm
+            pendingEngineVm = null
+            // Keep the existing MediaProjection route as a safe fallback.
+            requestPlaybackCapture(vm)
+        }
+    }
     private val playbackCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val vm = pendingEngineVm
         pendingEngineVm = null
@@ -52,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
         try {
             setContent {
                 var showSplash by remember { mutableStateOf(true) }
@@ -151,6 +161,17 @@ class MainActivity : ComponentActivity() {
             Surface(Modifier,color=Color(0xFF0D0D12)) { ZeusStudioScreenV2(vm,punch,{toggleEngine(vm)},{vm.saveSettings();punch.save();Toast.makeText(this@MainActivity,"Configuración guardada",Toast.LENGTH_SHORT).show()},{exportLauncher.launch(ConfigFileRepository.fileNameForExport())},{importLauncher.launch(arrayOf("application/json","text/json","text/plain"))}) }
         }
     }
+    private fun requestPlaybackCapture(vm: EqViewModel?) {
+        pendingEngineVm = vm
+        try {
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            playbackCaptureLauncher.launch(manager.createScreenCaptureIntent())
+        } catch (e: Exception) {
+            pendingEngineVm = null
+            Toast.makeText(this, "No se pudo solicitar captura PCM: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun toggleEngine(vm:EqViewModel){
         if(vm.isEngineRunning){
             try{audioService?.audioEngine?.setEnabled(false)}catch(_:Exception){}
@@ -158,13 +179,21 @@ class MainActivity : ComponentActivity() {
             if(bound){try{unbindService(connection)}catch(_:Exception){};bound=false}
             audioService=null;vm.isEngineRunning=false;return
         }
-        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q){
-            pendingEngineVm=vm
-            try{
-                val manager=getSystemService(MediaProjectionManager::class.java)
-                playbackCaptureLauncher.launch(manager.createScreenCaptureIntent())
-            }catch(e:Exception){pendingEngineVm=null;Toast.makeText(this,"No se pudo solicitar captura PCM: ${e.message}",Toast.LENGTH_LONG).show()}
-        }else startEngineService(vm,-1,null)
+        if (Shizuku.pingBinder() &&
+            Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingEngineVm = vm
+            runCatching { Shizuku.requestPermission(ZeusShizukuBridge.REQUEST_CODE) }
+                .onFailure {
+                    pendingEngineVm = null
+                    requestPlaybackCapture(vm)
+                }
+            Toast.makeText(this, "Autoriza Zeus en Shizuku para probar AudioPolicy. Si no se concede, se usará la captura convencional.", Toast.LENGTH_LONG).show()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            requestPlaybackCapture(vm)
+        } else {
+            startEngineService(vm,-1,null)
+        }
     }
     private fun startEngineService(vm:EqViewModel?,projectionResultCode:Int,projectionData:Intent?){
         val intent=Intent(this,AudioEngineService::class.java)
