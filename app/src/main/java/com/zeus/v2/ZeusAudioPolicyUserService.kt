@@ -174,7 +174,13 @@ class ZeusAudioPolicyUserService(private val context: Context) : Binder() {
         } catch (t: Throwable) {
             if (running.get()) Log.e(TAG, "Loopback pipe stopped unexpectedly", t)
         } finally {
-            running.set(false)
+            // If the pipe or AudioRecord dies unexpectedly while the mix is
+            // still active, unregister it immediately so Tidal is not stranded
+            // on a silent loopback route.
+            val failedWhileActive = running.getAndSet(false)
+            if (failedWhileActive) {
+                Thread({ stopCapture() }, "ZeusPolicyEmergencyUnregister").start()
+            }
         }
     }
 
