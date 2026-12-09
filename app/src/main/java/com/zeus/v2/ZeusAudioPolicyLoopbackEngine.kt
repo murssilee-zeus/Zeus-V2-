@@ -47,6 +47,8 @@ class ZeusAudioPolicyLoopbackEngine(
         private set
 
     private val stopping = AtomicBoolean(false)
+    private val firstAudioLock = Object()
+    @Volatile private var hasReceivedAudio = false
     private var remoteBinder: IBinder? = null
     private var userServiceConnection: ServiceConnection? = null
     private var userServiceArgs: Shizuku.UserServiceArgs? = null
@@ -108,6 +110,7 @@ class ZeusAudioPolicyLoopbackEngine(
             audioEngine.enablePcmAtmos(sampleRate)
             track.play()
             stopping.set(false)
+            hasReceivedAudio = false
             running = true
             worker = Thread({ pump(input!!, track) }, "ZeusPolicyPcmIO").also {
                 it.priority = Thread.MAX_PRIORITY
@@ -168,6 +171,19 @@ class ZeusAudioPolicyLoopbackEngine(
         }
     }
 
+    /** Wait for real PCM frames; a registered but empty policy is not success. */
+    fun awaitFirstAudio(timeoutMs: Long = 6000L): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        synchronized(firstAudioLock) {
+            while (running && !hasReceivedAudio) {
+                val remaining = deadline - System.currentTimeMillis()
+                if (remaining <= 0L) break
+                firstAudioLock.wait(remaining)
+            }
+        }
+        return hasReceivedAudio
+    }
+
     private fun pump(source: FileInputStream, track: AudioTrack) {
         val byteCount = FRAMES_PER_BUFFER * 2 * 4
         val bytes = ByteArray(byteCount)
@@ -188,6 +204,10 @@ class ZeusAudioPolicyLoopbackEngine(
                 for (i in inputFloats.indices) inputFloats[i] = buffer.float
                 audioEngine.processPcmStereo(inputFloats, inputFloats.size)
                 capturedSamples += inputFloats.size.toLong()
+                if (!hasReceivedAudio) {
+                    hasReceivedAudio = true
+                    synchronized(firstAudioLock) { firstAudioLock.notifyAll() }
+                }
 
                 var remaining = inputFloats.size
                 while (remaining > 0 && running && !stopping.get()) {
@@ -212,6 +232,7 @@ class ZeusAudioPolicyLoopbackEngine(
     fun stop() {
         if (!stopping.compareAndSet(false, true) && !running) return
         running = false
+        synchronized(firstAudioLock) { firstAudioLock.notifyAll() }
         val binder = remoteBinder
         if (binder != null) {
             runCatching {
