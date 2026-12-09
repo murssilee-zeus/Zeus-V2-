@@ -491,6 +491,8 @@ private fun EqualizerScreen(viewModel: EqViewModel, modifier: Modifier = Modifie
     }
 }
 
+}
+
 @Composable
 private fun PanelHeader(title: String, subtitle: String) {
     Row(
