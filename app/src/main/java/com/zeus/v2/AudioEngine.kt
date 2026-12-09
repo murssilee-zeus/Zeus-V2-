@@ -311,7 +311,6 @@ class AudioEngine(private val context: Context) {
             // Its detector must not depend on the level chosen for Sub/Sismi.
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
-                applyEpicenter(it)
                 it.processStereo(buffer, n)
             }
             if (pipelineEnabled) zeusBassEvolution?.processStereo(buffer, n)
@@ -325,7 +324,6 @@ class AudioEngine(private val context: Context) {
             // only the independent low-frequency Epicenter stage.
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
-                applyEpicenter(it)
                 it.processStereo(buffer, n)
             }
         } else if (!hiResEnabled && settings.spatialEnabled) {
@@ -372,7 +370,6 @@ class AudioEngine(private val context: Context) {
             // before Sub/Sismi gain can influence its detector.
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
-                applyEpicenter(it)
                 it.processStereo(buffer, n)
             }
             if (pipelineEnabled) zeusBassEvolution?.processStereo(buffer, n)
@@ -386,7 +383,6 @@ class AudioEngine(private val context: Context) {
             // sub/sismo processing. Epicenter is the only added DSP stage.
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
-                applyEpicenter(it)
                 it.processStereo(buffer, n)
             }
         } else if (!hiResEnabled && settings.spatialEnabled) {
