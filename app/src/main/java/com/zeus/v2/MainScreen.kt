@@ -260,7 +260,6 @@ fun MainScreen(
             }
         }
     }
-    }
 }
 
 @Composable
