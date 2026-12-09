@@ -101,9 +101,17 @@ class AudioEngineService : Service() {
                     try {
                         val route = ZeusAudioPolicyLoopbackEngine(this, engine, 48000)
                         if (route.start()) {
-                            policyPlayback = route
-                            pcmStarted = true
-                            policyStarted = true
+                            // Do not leave Tidal redirected into an empty sink.
+                            // If no real frames arrive, unregister and use the
+                            // conventional capture fallback instead.
+                            if (route.awaitFirstAudio(6000L)) {
+                                policyPlayback = route
+                                pcmStarted = true
+                                policyStarted = true
+                            } else {
+                                android.util.Log.w("ZeusSvc", "AudioPolicy registered but no PCM arrived; restoring normal routing")
+                                route.stop()
+                            }
                         }
                     } catch (t: Throwable) {
                         android.util.Log.e(
