@@ -94,11 +94,12 @@ class ZeusAudioPolicyUserService(private val context: Context) : Binder() {
         val ruleBuilderClass = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder")
         val ruleBuilder = ruleBuilderClass.getDeclaredConstructor().newInstance()
         val uidRule = ruleClass.getField("RULE_MATCH_UID").getInt(null)
+        // UID rules use addMixRule(rule, property), with an Integer UID.
         ruleBuilderClass.getMethod(
-            "addRule",
+            "addMixRule",
             Int::class.javaPrimitiveType,
-            Int::class.javaPrimitiveType
-        ).invoke(ruleBuilder, sourceUid, uidRule)
+            Any::class.java
+        ).invoke(ruleBuilder, uidRule, Integer.valueOf(sourceUid))
         val rule = ruleBuilderClass.getMethod("build").invoke(ruleBuilder)
 
         val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
