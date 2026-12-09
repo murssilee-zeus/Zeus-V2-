@@ -153,7 +153,7 @@ class AudioEngineService : Service() {
                         )
                     } else if (pcmStarted) {
                         updateNotification(
-                            "Zeus activo • PCM IN → Atmos DSP → PCM OUT"
+                            "Zeus activo • PCM captura respaldo; el original puede seguir sonando"
                         )
                     } else {
                         updateNotification(
