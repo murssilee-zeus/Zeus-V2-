@@ -72,9 +72,9 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         val attack = (1.0 - exp(-1.0 / (sr * 0.009))).toFloat()
         // A longer, depth-linked release lets the seismic tail breathe
         // without leaving a permanent low-frequency drone.
-        val release = (1.0 - exp(-1.0 / (sr * (0.28 + depth * 0.55)))).toFloat()
-        val driveScale = 24f + drive * 44f
-        val masterGain = (0.38f + amount * 1.20f + drive * 0.72f) *
+        val release = (1.0 - exp(-1.0 / (sr * (0.36 + depth * 0.65)))).toFloat()
+        val driveScale = 32f + drive * 52f
+        val masterGain = (0.46f + amount * 1.35f + drive * 0.82f) *
             (if (headphoneMode) 0.48f else 1f)
         var energy = 0.0
         var count = 0
@@ -92,7 +92,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
                 // Hybrid linear + soft-knee detector: more responsive to quiet bass
                 // details, while retaining proportional drive on strong transients.
                 val env = envelopes[motor].coerceAtLeast(0f)
-                val softKnee = sqrt(env) * (0.18f + drive * 0.18f)
+                val softKnee = sqrt(env) * (0.28f + drive * 0.22f)
                 val excitation = (env * driveScale + softKnee).coerceIn(0f, 1f)
                 phases[motor] += 2.0 * PI * frequencies[motor] / sr
                 if (phases[motor] >= 2.0 * PI) phases[motor] -= 2.0 * PI
@@ -101,8 +101,8 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
             }
 
             // Energy-normalized parallel sum, followed by one shared soft limiter.
-            val normalized = generated * 0.5f * masterGain * (0.82f + depth * 0.48f)
-            val harmonicTexture = normalized * abs(normalized) * harmonics * 0.30f
+            val normalized = generated * 0.56f * masterGain * (0.88f + depth * 0.55f)
+            val harmonicTexture = normalized * abs(normalized) * harmonics * 0.34f
             val summed = tanh((normalized + harmonicTexture).toDouble()).toFloat()
             // One common gain for L/R preserves a stable phantom-center sub channel.
             val positiveHeadroom = minOf(0.985f - left, 0.985f - right).coerceAtLeast(0f)
