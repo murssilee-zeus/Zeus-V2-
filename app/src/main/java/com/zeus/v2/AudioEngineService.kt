@@ -34,6 +34,7 @@ class AudioEngineService : Service() {
     private var policyPlayback: ZeusAudioPolicyLoopbackEngine? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var initializing = false
+    @Volatile private var shuttingDown = false
 
     inner class LocalBinder : Binder() {
         fun getService(): AudioEngineService = this@AudioEngineService
@@ -101,15 +102,18 @@ class AudioEngineService : Service() {
                     try {
                         val route = ZeusAudioPolicyLoopbackEngine(this, engine, 48000)
                         if (route.start()) {
+                            // Publish the route immediately so onDestroy can
+                            // unregister it even while waiting for first frames.
+                            policyPlayback = route
                             // Do not leave Tidal redirected into an empty sink.
                             // If no real frames arrive, unregister and use the
                             // conventional capture fallback instead.
-                            if (route.awaitFirstAudio(6000L)) {
-                                policyPlayback = route
+                            if (route.awaitFirstAudio(6000L) && !shuttingDown) {
                                 pcmStarted = true
                                 policyStarted = true
                             } else {
-                                android.util.Log.w("ZeusSvc", "AudioPolicy registered but no PCM arrived; restoring normal routing")
+                                policyPlayback = null
+                                android.util.Log.w("ZeusSvc", "AudioPolicy registered but no PCM arrived or service stopped; restoring normal routing")
                                 route.stop()
                             }
                         }
@@ -120,6 +124,8 @@ class AudioEngineService : Service() {
                         )
                     }
                 }
+
+                if (shuttingDown) return@Thread
 
                 // Safe fallback: conventional playback capture remains available
                 // when the privileged policy cannot be registered.
@@ -178,6 +184,7 @@ class AudioEngineService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
+        shuttingDown = true
         policyPlayback?.stop()
         policyPlayback = null
         pcmPlayback?.stop()
