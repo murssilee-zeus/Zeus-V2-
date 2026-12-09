@@ -225,7 +225,14 @@ class ZeusAudioPolicyLoopbackEngine(
         } catch (t: Throwable) {
             if (running && !stopping.get()) Log.e(TAG, "PCM loopback stream failed", t)
         } finally {
+            val failedWhileActive = running && !stopping.get()
             running = false
+            synchronized(firstAudioLock) { firstAudioLock.notifyAll() }
+            if (failedWhileActive) {
+                // If the app-side pipe/output fails, release the privileged
+                // route too; never leave the source redirected into silence.
+                Thread({ stop() }, "ZeusPolicyClientEmergencyStop").start()
+            }
         }
     }
 
