@@ -112,7 +112,7 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
             val alpha = sn / (2.0 * qv)
             val a = 10.0.pow(gainDb.coerceIn(-30f, 30f) / 40.0)
             val sqrtA = sqrt(a)
-            val shelfSlope = 1.0
+            val shelfSlope = q.coerceIn(0.1f, 10f).toDouble()
             val shelfAlpha = sn / 2.0 * sqrt((a + 1.0 / a) * (1.0 / shelfSlope - 1.0) + 2.0)
             val two = 2.0 * sqrtA * shelfAlpha
 
@@ -265,6 +265,12 @@ internal class ZeusPcmTruePeakLimiter(private val sampleRate: Int) {
 
             val nextIndex = i + lookaheadFrames + 1
             if (nextIndex < peakCount) {
+                if (tail >= deque.size) {
+                    val active = tail - head
+                    System.arraycopy(deque, head, deque, 0, active)
+                    head = 0
+                    tail = active
+                }
                 while (tail > head && intervalPeaks[deque[tail - 1]] <= intervalPeaks[nextIndex]) tail--
                 deque[tail++] = nextIndex
             }
