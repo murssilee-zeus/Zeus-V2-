@@ -24,11 +24,24 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
         peakEnabled: Boolean,
         highShelfEnabled: Boolean
     ) {
+        setInputGain(settings, punch)
+        configureEq(settings, pipelineEnabled, lowShelfEnabled, peakEnabled, highShelfEnabled)
+    }
+
+    fun setInputGain(settings: EqSettings, punch: Float) {
         val punchReserve = PunchControl.midBassGain(punch) * 0.65f
         val bassReserve = settings.bassAmount.coerceIn(0f, 100f) * 0.008f +
             settings.bassHarmonics.coerceIn(0f, 100f) * 0.003f
         inputGain = dbToLinear((settings.preGain - punchReserve - bassReserve).coerceIn(-30f, 12f))
+    }
 
+    fun configureEq(
+        settings: EqSettings,
+        pipelineEnabled: Boolean,
+        lowShelfEnabled: Boolean,
+        peakEnabled: Boolean,
+        highShelfEnabled: Boolean
+    ) {
         if (!pipelineEnabled) {
             filters = emptyList()
             return
