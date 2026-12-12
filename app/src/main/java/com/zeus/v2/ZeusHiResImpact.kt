@@ -53,8 +53,9 @@ class ZeusHiResImpact(private val sampleRate: Int) {
             fastR += fastCoeff * (abs(br) - fastR)
             slowL += slowCoeff * (abs(bl) - slowL)
             slowR += slowCoeff * (abs(br) - slowR)
-            pcm[i] = (l + bl * max(0f, fastL - slowL) * amount * 2f).coerceIn(-1f, 1f)
-            pcm[i + 1] = (r + br * max(0f, fastR - slowR) * amount * 2f).coerceIn(-1f, 1f)
+            // Do not clip inside a stage; the final PCM true-peak limiter protects the bus.
+            pcm[i] = l + bl * max(0f, fastL - slowL) * amount * 2f
+            pcm[i + 1] = r + br * max(0f, fastR - slowR) * amount * 2f
         }
     }
 
