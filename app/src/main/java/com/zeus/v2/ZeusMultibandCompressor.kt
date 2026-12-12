@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * Native Zeus four-band multiband compressor.
  *
  * PCM stereo -> LR4 split -> independent band dynamics -> recombine.
- * The three crossover points use LR4 24 dB/octave filters.
+ * Cross 1-3 split the four bands; Cross 4 limits the upper edge of HIGH.
  *
  * Bands:
  *   Low      < cross1
