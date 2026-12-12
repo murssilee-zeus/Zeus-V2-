@@ -107,8 +107,9 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
 
             // Soft-clip L/R independently instead of hard-gating the shared
             // sub signal when either source channel is near full scale.
-            pcm[i] = softClip(left + summed)
-            pcm[i + 1] = softClip(right + summed)
+            // The shared PCM limiter is the only final clipping stage.
+            pcm[i] = left + summed
+            pcm[i + 1] = right + summed
 
             energy += summed.toDouble() * summed
             count++
