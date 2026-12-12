@@ -118,7 +118,7 @@ class AudioEngineService : Service() {
                 mainHandler.post {
                     if (pcmStarted) {
                         updateNotification(
-                            "Zeus activo • PCM IN → Atmos DSP → PCM OUT"
+                            "Zeus activo • PCM Float32 → Zeus DSP → True Peak"
                         )
                     } else {
                         updateNotification(
