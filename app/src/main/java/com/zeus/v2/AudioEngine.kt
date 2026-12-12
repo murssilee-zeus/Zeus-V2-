@@ -44,7 +44,7 @@ class AudioEngine(private val context: Context) {
     @Volatile
     private var pcmAtmosEnabled = false
 
-    // Records the actual custom PCM route format; capture currently uses stereo PCM16.
+    // Records the actual custom PCM route format; the playback bridge uses stereo PCM_FLOAT.
     @Volatile
     private var pcmRouteSampleRateHz: Int? = null
 
@@ -325,12 +325,12 @@ class AudioEngine(private val context: Context) {
                 it.enabled = isEpicenterActive()
                 it.processStereo(buffer, n)
             }
-            if (pipelineEnabled) zeusBassEvolution?.processStereo(buffer, n)
-            zeusMbc?.processStereo(buffer, n)
             if (pipelineEnabled) {
+                zeusBassEvolution?.processStereo(buffer, n)
                 zeusHiResImpact?.processStereo(buffer, n)
                 zeusSubSismi?.processStereo(buffer, n)
             }
+            zeusMbc?.processStereo(buffer, n)
         } else if (hiResEnabled && !settings.spatialEnabled) {
             // HI-RES + EPICENTER HYBRID: preserve the PCM signal path and add
             // only the independent low-frequency Epicenter stage.
