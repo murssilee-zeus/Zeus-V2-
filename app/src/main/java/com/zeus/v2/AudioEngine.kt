@@ -1357,7 +1357,8 @@ class AudioEngine(private val context: Context) {
                 settings.compPostGainLoMid,
                 settings.compPostGainHiMid,
                 settings.compPostGainHigh
-            )
+            ),
+            settings.cross4
         )
     }
 
