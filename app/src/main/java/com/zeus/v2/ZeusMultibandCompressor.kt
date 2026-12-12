@@ -27,6 +27,7 @@ class ZeusMultibandCompressor(
     var cross1: Float = 180f
     var cross2: Float = 1800f
     var cross3: Float = 8000f
+    var cross4: Float = 20000f
 
     private data class Params(
         var threshold: Float = -18f,
@@ -44,6 +45,7 @@ class ZeusMultibandCompressor(
     private var configuredC1 = 180f
     private var configuredC2 = 1800f
     private var configuredC3 = 8000f
+    private var configuredC4 = 20000f
     private val gainDb = FloatArray(4)
 
     fun configure(
@@ -56,11 +58,13 @@ class ZeusMultibandCompressor(
         attacks: FloatArray,
         releases: FloatArray,
         preGains: FloatArray,
-        postGains: FloatArray
+        postGains: FloatArray,
+        c4: Float = 20000f
     ) {
         cross1 = c1.coerceIn(20f, sampleRate * 0.20f)
         cross2 = c2.coerceIn(cross1 + 50f, sampleRate * 0.35f)
-        cross3 = c3.coerceIn(cross2 + 50f, sampleRate * 0.45f)
+        cross3 = c3.coerceIn(cross2 + 50f, sampleRate * 0.45f - 20f)
+        cross4 = c4.coerceIn(cross3 + 20f, minOf(20000f, sampleRate * 0.45f))
 
         for (i in 0..3) {
             params[i].threshold = thresholds.getOrElse(i) { -18f }.coerceIn(-60f, 0f)
@@ -73,11 +77,12 @@ class ZeusMultibandCompressor(
         }
 
         if (crossoverChanged()) {
-            splitL = ZeusLr4BandSplitter(sampleRate, cross1, cross2, cross3)
-            splitR = ZeusLr4BandSplitter(sampleRate, cross1, cross2, cross3)
+            splitL = ZeusLr4BandSplitter(sampleRate, cross1, cross2, cross3, cross4)
+            splitR = ZeusLr4BandSplitter(sampleRate, cross1, cross2, cross3, cross4)
             configuredC1 = cross1
             configuredC2 = cross2
             configuredC3 = cross3
+            configuredC4 = cross4
             reset()
         }
     }
@@ -182,7 +187,8 @@ class ZeusMultibandCompressor(
     private fun crossoverChanged(): Boolean =
         abs(cross1 - configuredC1) > 0.01f ||
         abs(cross2 - configuredC2) > 0.01f ||
-        abs(cross3 - configuredC3) > 0.01f
+        abs(cross3 - configuredC3) > 0.01f ||
+        abs(cross4 - configuredC4) > 0.01f
 
     private fun dbToLinear(db: Float): Float = 10f.pow(db / 20f)
 
