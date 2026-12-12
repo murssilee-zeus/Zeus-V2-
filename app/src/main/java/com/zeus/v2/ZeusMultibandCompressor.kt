@@ -135,8 +135,9 @@ class ZeusMultibandCompressor(
                 rb.low * g0 + rb.lowMid * g1 +
                 rb.highMid * g2 + rb.high * g3
 
-            pcm[i] = outL.coerceIn(-1f, 1f)
-            pcm[i + 1] = outR.coerceIn(-1f, 1f)
+            // Leave overs for the final true-peak limiter instead of clipping pre-limiter.
+            pcm[i] = outL
+            pcm[i + 1] = outR
         }
     }
 
