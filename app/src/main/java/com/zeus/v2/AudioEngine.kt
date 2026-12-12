@@ -38,6 +38,8 @@ class AudioEngine(private val context: Context) {
     @Volatile private var epicenterHeadphoneMode = false
     private var pcmBuffer: ZeusPcmBuffer? = null
     private var pcmFloatBuffer: ZeusFloatPcmBuffer? = null
+    private var pcmInputStage: ZeusPcmInputStage? = null
+    private var pcmTruePeakLimiter: ZeusPcmTruePeakLimiter? = null
 
     @Volatile
     private var pcmAtmosEnabled = false
@@ -251,8 +253,15 @@ class AudioEngine(private val context: Context) {
 
         pcmBuffer = ZeusPcmBuffer()
         pcmFloatBuffer = ZeusFloatPcmBuffer()
+        pcmInputStage = ZeusPcmInputStage(sampleRate).also {
+            it.configure(settings, punch, pipelineEnabled, lowShelfTag, peakTag, highShelfTag)
+        }
+        pcmTruePeakLimiter = ZeusPcmTruePeakLimiter(sampleRate).also { it.configure(settings) }
 
         pcmAtmosEnabled = true
+        // The custom PCM bus owns all DSP while active. Disable session effects
+        // so EQ, gain and limiting are never applied twice before PCM capture.
+        dynamicsProcessing?.enabled = false
         // When PCM spatial DSP is available, avoid stacking Android Virtualizer
         // on top of it. The session Virtualizer remains the fallback without PCM.
         spatialEngine?.setEnabled(false)
@@ -277,8 +286,11 @@ class AudioEngine(private val context: Context) {
         zeusSubSismi?.reset()
         pcmBuffer?.clear()
         pcmFloatBuffer?.clear()
+        pcmInputStage?.reset()
+        pcmTruePeakLimiter?.reset()
 
-        // Restore the platform spatializer as fallback after the PCM route ends.
+        // Restore the session DSP only after the custom PCM bus has stopped.
+        dynamicsProcessing?.enabled = isEnabled && !hiResEnabled
         spatialEngine?.setEnabled(settings.spatialEnabled)
     }
 
@@ -366,21 +378,23 @@ class AudioEngine(private val context: Context) {
         if (n < 2) return 0
 
         if (!hiResEnabled && !settings.spatialEnabled) {
-            // Keep the Float32 route behavior identical: Epicenter sees source bass
-            // before Sub/Sismi gain can influence its detector.
+            // Single ZEUS BASS PCM chain:
+            // Preamp/Headroom -> Parametric EQ -> Epicenter Quad ->
+            // Bass Evolution/Punch/Sub-Sismo -> Crossover + MBC -> True Peak limiter.
+            pcmInputStage?.process(buffer, n)
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
                 it.processStereo(buffer, n)
             }
-            if (pipelineEnabled) zeusBassEvolution?.processStereo(buffer, n)
-            zeusMbc?.processStereo(buffer, n)
             if (pipelineEnabled) {
+                zeusBassEvolution?.processStereo(buffer, n)
                 zeusHiResImpact?.processStereo(buffer, n)
                 zeusSubSismi?.processStereo(buffer, n)
             }
+            // Four compressor bands use three crossover boundaries.
+            zeusMbc?.processStereo(buffer, n)
         } else if (hiResEnabled && !settings.spatialEnabled) {
-            // HI-RES + EPICENTER HYBRID: no MBC, bass evolution, impact or
-            // sub/sismo processing. Epicenter is the only added DSP stage.
+            // HI-RES keeps the source path clean; Epicenter is the only tone stage.
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
                 it.processStereo(buffer, n)
@@ -391,6 +405,9 @@ class AudioEngine(private val context: Context) {
                 it.processAtmosPCM(buffer, n)
             }
         }
+
+        // Final stereo-linked 4x inter-sample peak protection with 5 ms lookahead.
+        pcmTruePeakLimiter?.process(buffer, n)
         publishPcmMeters(buffer, n)
         return pcmFloatBuffer?.write(buffer, 0, n) ?: 0
     }
@@ -460,6 +477,10 @@ class AudioEngine(private val context: Context) {
 
         pcmAtmosEnabled = false
 
+        pcmInputStage?.reset()
+        pcmTruePeakLimiter?.reset()
+        pcmInputStage = null
+        pcmTruePeakLimiter = null
         atmosEngine?.reset()
         zeusMbc?.reset()
         zeusEpicenter?.reset()
@@ -510,7 +531,7 @@ class AudioEngine(private val context: Context) {
 
     fun setEnabled(enabled: Boolean) {
         try {
-            dynamicsProcessing?.enabled = enabled && !hiResEnabled
+            dynamicsProcessing?.enabled = enabled && !hiResEnabled && !pcmAtmosEnabled
             isEnabled = enabled
         } catch (e: Exception) {
             Log.e(
@@ -857,17 +878,23 @@ class AudioEngine(private val context: Context) {
             settings.spatialEnabled && !pcmAtmosEnabled
         )
 
-        // The Android DynamicsProcessing effect itself must be bypassed in
-        // Hi-Res; otherwise EQ/limiter stages can still alter the PCM output.
-        dynamicsProcessing?.enabled = !hiResEnabled
+        // One active DSP owner at a time: PCM Float32 bus or Android session effects.
+        dynamicsProcessing?.enabled = !hiResEnabled && !pcmAtmosEnabled
     }
 
     // ---------------------------------------------------------
     // INPUT GAIN
     // ---------------------------------------------------------
 
+    private fun configurePcmInputStage() {
+        pcmInputStage?.configure(
+            settings, punch, pipelineEnabled, lowShelfTag, peakTag, highShelfTag
+        )
+    }
+
     private fun applyInputGain() {
 
+        configurePcmInputStage()
         val dp = dynamicsProcessing ?: return
 
         try {
@@ -907,6 +934,7 @@ class AudioEngine(private val context: Context) {
 
     private fun applyEq() {
 
+        configurePcmInputStage()
         val dp = dynamicsProcessing ?: return
 
         if (!pipelineEnabled) return
@@ -1385,6 +1413,7 @@ class AudioEngine(private val context: Context) {
 
     private fun applyLimiter() {
 
+        pcmTruePeakLimiter?.configure(settings)
         val dp = dynamicsProcessing ?: return
 
         try {
