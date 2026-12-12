@@ -30,8 +30,9 @@ class ZeusSubSismi(sampleRate: Int) {
             val l = pcm[i]
             val r = pcm[i + 1]
             val generated = sub.process((l + r) * 0.5f) * mix
-            pcm[i] = (l + generated).coerceIn(-1f, 1f)
-            pcm[i + 1] = (r + generated).coerceIn(-1f, 1f)
+            // Keep Float32 headroom intact; the final PCM true-peak limiter owns clipping protection.
+            pcm[i] = l + generated
+            pcm[i + 1] = r + generated
         }
     }
 
