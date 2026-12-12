@@ -2,6 +2,7 @@ package com.zeus.v2
 
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -216,14 +217,17 @@ internal class ZeusPcmTruePeakLimiter(private val sampleRate: Int) {
     private var intervalPeaks = FloatArray(0)
     private var deque = IntArray(0)
     private var gain = 1f
-    private var thresholdLinear = dbToLinear(-2.5f)
+    private var thresholdDb = -2.5f
+    private var ratio = 20f
+    private val hardCeilingLinear = dbToLinear(-0.3f)
     private var postGain = 1f
     private var releaseCoeff = exp(-1.0 / (sampleRate * 0.120)).toFloat()
     var enabled = true
 
     fun configure(settings: EqSettings) {
         enabled = settings.limiterEnabled
-        thresholdLinear = dbToLinear(settings.limiterThreshold.coerceIn(-30f, 0f))
+        thresholdDb = settings.limiterThreshold.coerceIn(-30f, 0f)
+        ratio = settings.limiterRatio.coerceIn(1f, 50f)
         postGain = dbToLinear(settings.limiterPostGain.coerceIn(-12f, 12f))
         val releaseMs = settings.limiterRelease.coerceIn(20f, 1000f)
         releaseCoeff = exp(-1.0 / (sampleRate * (releaseMs / 1000.0))).toFloat()
@@ -268,7 +272,12 @@ internal class ZeusPcmTruePeakLimiter(private val sampleRate: Int) {
         while (i < frames) {
             while (head < tail && deque[head] < i) head++
             val peak = if (head < tail) intervalPeaks[deque[head]] else 0f
-            val target = if (enabled && peak > thresholdLinear) thresholdLinear / peak else 1f
+            val peakDb = 20f * log10(peak.coerceAtLeast(1e-9f))
+            val overDb = peakDb - thresholdDb
+            val softReductionDb = if (overDb > 0f) overDb - overDb / ratio else 0f
+            val ratioGain = dbToLinear(-softReductionDb)
+            val ceilingGain = if (peak > hardCeilingLinear) hardCeilingLinear / peak else 1f
+            val target = if (enabled) minOf(ratioGain, ceilingGain) else 1f
             if (target < gain) gain = target
             else gain = releaseCoeff * gain + (1f - releaseCoeff)
 
