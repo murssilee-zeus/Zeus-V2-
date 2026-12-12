@@ -58,7 +58,7 @@ class ZeusMultibandCompressor(
         preGains: FloatArray,
         postGains: FloatArray
     ) {
-        cross1 = c1.coerceIn(40f, sampleRate * 0.20f)
+        cross1 = c1.coerceIn(20f, sampleRate * 0.20f)
         cross2 = c2.coerceIn(cross1 + 50f, sampleRate * 0.35f)
         cross3 = c3.coerceIn(cross2 + 50f, sampleRate * 0.45f)
 
