@@ -6,11 +6,11 @@ import kotlin.math.sqrt
 import kotlin.math.PI
 
 /**
- * Four-way Linkwitz-Riley 4th-order splitter.
+ * Four-band Linkwitz-Riley 4th-order splitter for the PCM DSP path.
  *
- * Each crossover is a Butterworth 2nd-order section cascaded twice,
- * producing LR4 slopes of 24 dB/octave with matched phase at each
- * crossover. The splitter is used only by the PCM DSP path.
+ * Cross 1-3 create the four bands. Cross 4 applies the high band's upper
+ * low-pass boundary, matching the four crossover controls in the UI.
+ * Each section cascades two Butterworth 2nd-order filters for LR4 slopes.
  */
 class ZeusLr4BandSplitter(
     sampleRate: Int,
