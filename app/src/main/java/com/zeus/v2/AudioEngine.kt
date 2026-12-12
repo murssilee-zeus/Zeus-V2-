@@ -575,7 +575,7 @@ class AudioEngine(private val context: Context) {
         applyAll()
 
         val routeDescription = if (pcmAtmosEnabled) {
-            "capture/output PCM16 stereo at ${pcmRouteSampleRateHz ?: "unknown"} Hz"
+            "capture/output PCM_FLOAT stereo at ${pcmRouteSampleRateHz ?: "unknown"} Hz"
         } else {
             "Android Audio Framework session effect"
         }
