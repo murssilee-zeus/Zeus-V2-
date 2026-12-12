@@ -2,7 +2,6 @@ package com.zeus.v2
 
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -80,8 +79,8 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
         if (n < 2) return
         var i = 0
         while (i < n) {
-            var left = buffer[i] * inputGain
-            var right = buffer[i + 1] * inputGain
+            var left = (if (buffer[i].isFinite()) buffer[i] else 0f) * inputGain
+            var right = (if (buffer[i + 1].isFinite()) buffer[i + 1] else 0f) * inputGain
             for (filter in filters) {
                 left = filter.left.process(left)
                 right = filter.right.process(right)
@@ -126,7 +125,8 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
             val a = 10.0.pow(gainDb.coerceIn(-30f, 30f) / 40.0)
             val sqrtA = sqrt(a)
             val shelfSlope = q.coerceIn(0.1f, 10f).toDouble()
-            val shelfAlpha = sn / 2.0 * sqrt((a + 1.0 / a) * (1.0 / shelfSlope - 1.0) + 2.0)
+            val shelfTerm = ((a + 1.0 / a) * (1.0 / shelfSlope - 1.0) + 2.0).coerceAtLeast(0.0)
+            val shelfAlpha = sn / 2.0 * sqrt(shelfTerm)
             val two = 2.0 * sqrtA * shelfAlpha
 
             when (type) {
@@ -239,8 +239,8 @@ internal class ZeusPcmTruePeakLimiter(private val sampleRate: Int) {
         System.arraycopy(delayR, 0, workR, 0, delayFrames)
         var i = 0
         while (i < frames) {
-            workL[delayFrames + i] = buffer[i * 2]
-            workR[delayFrames + i] = buffer[i * 2 + 1]
+            workL[delayFrames + i] = if (buffer[i * 2].isFinite()) buffer[i * 2] else 0f
+            workR[delayFrames + i] = if (buffer[i * 2 + 1].isFinite()) buffer[i * 2 + 1] else 0f
             i++
         }
 
