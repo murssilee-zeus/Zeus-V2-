@@ -368,9 +368,9 @@ class AudioEngine(private val context: Context) {
         ) ?: 0
 
     /**
-     * Float32 internal DSP bus. Input arrives from Android capture as PCM16,
-     * so source precision is already limited, but DSP stages avoid repeated
-     * 16-bit quantization and the output can be handed to AudioTrack as float.
+     * Float32 internal DSP bus. Android playback capture supplies interleaved
+     * PCM_FLOAT at the configured route rate; processing and AudioTrack output
+     * remain Float32 without intermediate PCM16 quantization.
      */
     fun processPcmStereo(buffer: FloatArray, size: Int = buffer.size): Int {
         if (!pcmAtmosEnabled) return 0
