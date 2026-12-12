@@ -16,7 +16,8 @@ class ZeusLr4BandSplitter(
     sampleRate: Int,
     crossover1Hz: Float = 180f,
     crossover2Hz: Float = 1800f,
-    crossover3Hz: Float = 8000f
+    crossover3Hz: Float = 8000f,
+    crossover4Hz: Float = 20000f
 ) {
     private val safeSampleRate = sampleRate.coerceIn(8000, 192000)
     private val maxHz = safeSampleRate * 0.45f
@@ -26,15 +27,19 @@ class ZeusLr4BandSplitter(
     private val f2Max = minOf(8000f, maxHz * 0.75f).coerceAtLeast(f1 + 20f)
     private val f2 = (if (crossover2Hz.isFinite()) crossover2Hz else 1800f)
         .coerceIn(f1 + 20f, f2Max)
+    private val f3Max = (maxHz - 20f).coerceAtLeast(f2 + 20f)
     private val f3 = (if (crossover3Hz.isFinite()) crossover3Hz else 8000f)
-        .coerceIn(f2 + 20f, maxHz)
+        .coerceIn(f2 + 20f, f3Max)
+    private val f4 = (if (crossover4Hz.isFinite()) crossover4Hz else 20000f)
+        .coerceIn(f3 + 20f, maxHz)
 
     private val low = Lr4Filter(safeSampleRate, f1, false)
     private val lowMidHp = Lr4Filter(safeSampleRate, f1, true)
     private val lowMidLp = Lr4Filter(safeSampleRate, f2, false)
     private val highMidHp = Lr4Filter(safeSampleRate, f2, true)
     private val highMidLp = Lr4Filter(safeSampleRate, f3, false)
-    private val high = Lr4Filter(safeSampleRate, f3, true)
+    private val highHp = Lr4Filter(safeSampleRate, f3, true)
+    private val highLp = Lr4Filter(safeSampleRate, f4, false)
 
     data class Bands(
         val low: Float,
@@ -47,7 +52,7 @@ class ZeusLr4BandSplitter(
         val l = low.process(input)
         val lm = lowMidLp.process(lowMidHp.process(input))
         val hm = highMidLp.process(highMidHp.process(input))
-        val h = high.process(input)
+        val h = highLp.process(highHp.process(input))
         return Bands(l, lm, hm, h)
     }
 
@@ -57,7 +62,8 @@ class ZeusLr4BandSplitter(
         lowMidLp.reset()
         highMidHp.reset()
         highMidLp.reset()
-        high.reset()
+        highHp.reset()
+        highLp.reset()
     }
 
     private class Lr4Filter(
