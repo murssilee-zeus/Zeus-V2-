@@ -886,15 +886,9 @@ class AudioEngine(private val context: Context) {
     // INPUT GAIN
     // ---------------------------------------------------------
 
-    private fun configurePcmInputStage() {
-        pcmInputStage?.configure(
-            settings, punch, pipelineEnabled, lowShelfTag, peakTag, highShelfTag
-        )
-    }
-
     private fun applyInputGain() {
 
-        configurePcmInputStage()
+        pcmInputStage?.setInputGain(settings, punch)
         val dp = dynamicsProcessing ?: return
 
         try {
@@ -934,7 +928,9 @@ class AudioEngine(private val context: Context) {
 
     private fun applyEq() {
 
-        configurePcmInputStage()
+        pcmInputStage?.configureEq(
+            settings, pipelineEnabled, lowShelfTag, peakTag, highShelfTag
+        )
         val dp = dynamicsProcessing ?: return
 
         if (!pipelineEnabled) return
