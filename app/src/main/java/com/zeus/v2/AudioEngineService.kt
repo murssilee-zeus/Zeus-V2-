@@ -55,7 +55,7 @@ class AudioEngineService : Service() {
 
     private fun startAsForeground(withProjection: Boolean) {
         val notificationText = if (withProjection) {
-            "Zeus activo • PCM Atmos • preparando entrada/salida"
+            "Zeus activo • PCM Float32 • preparando entrada/salida"
         } else {
             "Zeus activo • iniciando DSP"
         }
