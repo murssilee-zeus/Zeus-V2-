@@ -268,7 +268,7 @@ class AudioEngine(private val context: Context) {
 
         Log.i(
             TAG,
-            "PCM Zeus bus ON sr=$sampleRate MBC=LR4/4-band"
+            "PCM Float32 bus ON sr=$sampleRate chain=Preamp/EQ/Epicenter/Bass/LR4-MBC/TruePeak"
         )
     }
 
