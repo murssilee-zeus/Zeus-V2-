@@ -129,14 +129,6 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         for (i in 0 until n) pcm[i] = (shortScratch[i].coerceIn(-1f, 0.999969f) * 32768f).toInt().toShort()
     }
 
-    private fun softClip(value: Float): Float {
-        val magnitude = abs(value)
-        if (magnitude <= 0.92f) return value
-        val shaped = 0.92f + 0.08f *
-            (tanh(((magnitude - 0.92f) / 0.08f).toDouble()).toFloat() / tanh(1.0).toFloat())
-        return if (value < 0f) -shaped else shaped
-    }
-
     fun reset() {
         detectors.forEach { it.reset() }
         envelopes.fill(0f)
