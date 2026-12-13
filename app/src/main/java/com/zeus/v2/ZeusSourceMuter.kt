@@ -3,7 +3,11 @@ package com.zeus.v2
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.DynamicsProcessing
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.util.Log
 import java.util.concurrent.Executors
@@ -26,6 +30,15 @@ class ZeusSourceMuter(
     private var executor: ScheduledExecutorService? = null
     private var stopped = false
     private var lastStatus = ""
+    private var scanPending = false
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+
+    // Scan when playback changes instead of polling constantly.
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            requestScan()
+        }
+    }
 
     private val uidPattern = Regex("""u/pid:(\d+)/\d+""")
     private val usagePattern = Regex("""usage=(USAGE_\w+)""")
@@ -43,13 +56,28 @@ class ZeusSourceMuter(
         }
         stopped = false
         executor = Executors.newSingleThreadScheduledExecutor().also {
-            it.scheduleWithFixedDelay({ refresh() }, 0, 700, TimeUnit.MILLISECONDS)
+            // Slow safety scan in case a change is not reported.
+            it.scheduleWithFixedDelay({ refresh() }, 0, 10, TimeUnit.SECONDS)
         }
+        audioManager.registerAudioPlaybackCallback(playbackCallback, Handler(Looper.getMainLooper()))
+    }
+
+    @Synchronized
+    private fun requestScan() {
+        val worker = executor ?: return
+        if (scanPending) return
+        scanPending = true
+        worker.schedule({
+            synchronized(this) { scanPending = false }
+            refresh()
+        }, 200, TimeUnit.MILLISECONDS)
     }
 
     @Synchronized
     fun stop() {
         stopped = true
+        scanPending = false
+        audioManager.unregisterAudioPlaybackCallback(playbackCallback)
         executor?.shutdownNow()
         executor = null
         muted.values.forEach { release(it) }
