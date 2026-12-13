@@ -93,7 +93,7 @@ class AudioEngineService : Service() {
                 var pcmStarted = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     projectionData != null &&
-                    resultCode > 0
+                    resultCode == android.app.Activity.RESULT_OK
                 ) {
                     try {
                         val manager = getSystemService(MediaProjectionManager::class.java)
