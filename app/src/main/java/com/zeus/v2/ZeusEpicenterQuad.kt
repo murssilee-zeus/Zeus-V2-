@@ -87,12 +87,12 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         val p = pending
         if (p !== active) {
             // Sweep: highest bass note that gets an octave added below.
-            val top = p.sweepHz.coerceIn(70f, 140f)
+            val top = (p.sweepHz * 1.3f).coerceIn(90f, 170f)
             sourceHp.highPass(45f, 0.707f)
             sourceLp1.lowPass(top, 0.707f)
             sourceLp2.lowPass(top, 0.707f)
             // Frequency: how high the generated sub is allowed to reach.
-            val subTop = (p.targetHz + 45f).coerceIn(65f, 90f)
+            val subTop = (p.targetHz + 50f).coerceIn(75f, 95f)
             subLp1.lowPass(subTop, 0.707f)
             subLp2.lowPass(subTop, 0.707f)
             subHp.highPass(22f, 0.707f)
@@ -126,7 +126,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         if (n < 2) return
 
         val targetGain = if (!enabled || p.amount <= 0f) 0f else
-            p.amount * 3.5f * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
+            p.amount * 9f * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
                 (if (headphoneMode) 0.65f else 1f)
 
         if (targetGain == 0f && gain < 0.0001f) {
