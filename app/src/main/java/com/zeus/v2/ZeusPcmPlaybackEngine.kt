@@ -91,7 +91,7 @@ class ZeusPcmPlaybackEngine(
         return try {
             val record = AudioRecord.Builder()
                 .setAudioFormat(format)
-                .setBufferSizeInBytes(maxOf(minRecord * 2, FRAMES_PER_BUFFER * 4 * 2))
+                .setBufferSizeInBytes(maxOf(minRecord * 4, FRAMES_PER_BUFFER * 4 * 2 * 4))
                 .setAudioPlaybackCaptureConfig(captureConfig)
                 .build()
 
@@ -110,7 +110,7 @@ class ZeusPcmPlaybackEngine(
                         .setChannelMask(outputMask)
                         .build()
                 )
-                .setBufferSizeInBytes(maxOf(minTrack * 2, FRAMES_PER_BUFFER * 4 * 2))
+                .setBufferSizeInBytes(maxOf(minTrack * 8, FRAMES_PER_BUFFER * 4 * 2 * 4))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
