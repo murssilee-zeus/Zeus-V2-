@@ -30,6 +30,7 @@ class AudioEngineService : Service() {
         private set
     @Volatile
     private var pcmPlayback: ZeusPcmPlaybackEngine? = null
+    private var sourceMuter: ZeusSourceMuter? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var initializing = false
 
@@ -120,6 +121,14 @@ class AudioEngineService : Service() {
                         updateNotification(
                             "Zeus activo • PCM Float32 → Zeus DSP → True Peak"
                         )
+                        // Skip if the service was stopped while starting.
+                        if (pcmPlayback != null && sourceMuter == null) {
+                            sourceMuter = ZeusSourceMuter(applicationContext) { status ->
+                                mainHandler.post {
+                                    if (sourceMuter != null) updateNotification(status)
+                                }
+                            }.also { it.start() }
+                        }
                     } else {
                         updateNotification(
                             "Zeus activo • Audio Framework • Parametric EQ + MBC + Limiter"
@@ -143,6 +152,8 @@ class AudioEngineService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
+        sourceMuter?.stop()
+        sourceMuter = null
         pcmPlayback?.stop()
         pcmPlayback = null
         audioEngine?.release()
