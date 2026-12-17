@@ -347,6 +347,10 @@ class AudioEngine(private val context: Context) {
                         .coerceIn(0f, 100f) / 100f
                 it.processAtmosPCM(buffer, n)
             }
+            zeusEpicenter?.let {
+                it.enabled = isEpicenterActive()
+                it.processStereo(buffer, n)
+            }
         }
 
         publishPcmMeters(buffer, n)
@@ -403,6 +407,11 @@ class AudioEngine(private val context: Context) {
             atmosEngine?.let {
                 it.atmosImmersion = settings.spatialWidth.coerceIn(0f, 100f) / 100f
                 it.processAtmosPCM(buffer, n)
+            }
+            // Epicenter after Spatial: its added bass skips the spatial soft clip.
+            zeusEpicenter?.let {
+                it.enabled = isEpicenterActive()
+                it.processStereo(buffer, n)
             }
         }
 
@@ -542,7 +551,7 @@ class AudioEngine(private val context: Context) {
     }
 
     private fun isEpicenterActive(): Boolean =
-        settings.epicenterEnabled && !settings.spatialEnabled && (!hiResEnabled || settings.hiResEpicenterEnabled)
+        settings.epicenterEnabled && (!hiResEnabled || settings.hiResEpicenterEnabled)
 
     fun setEpicenterEnabled(enabled: Boolean) { settings.epicenterEnabled = enabled; zeusEpicenter?.let { it.enabled = isEpicenterActive(); if (!enabled) it.reset(); applyEpicenter(it) } }
 
