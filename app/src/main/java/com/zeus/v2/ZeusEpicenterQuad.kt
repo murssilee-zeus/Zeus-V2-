@@ -126,7 +126,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         if (n < 2) return
 
         val targetGain = if (!enabled || p.amount <= 0f) 0f else
-            p.amount * 9f * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
+            p.amount * 10.5f * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
                 (if (headphoneMode) 0.65f else 1f)
 
         if (targetGain == 0f && gain < 0.0001f) {

@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.background
+import androidx.compose.ui.viewinterop.AndroidView
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -15,18 +20,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -74,24 +76,35 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ZeusSplash(onFinished: () -> Unit) {
-        val splashBitmap = remember {
-            assets.open("ui_reference/zeus_splash.jpg").use { input ->
-                android.graphics.BitmapFactory.decodeStream(input)
+        var finished by remember { mutableStateOf(false) }
+        val finish = {
+            if (!finished) {
+                finished = true
+                onFinished()
             }
         }
+        // Respaldo: si el video no avisa que termino, se entra a la app de todos modos.
         LaunchedEffect(Unit) {
-            delay(1800L)
-            onFinished()
+            delay(8000L)
+            finish()
         }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (splashBitmap != null) {
-                Image(
-                    bitmap = splashBitmap.asImageBitmap(),
-                    contentDescription = "ZEUS EQ PRO 18",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            }
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            AndroidView(
+                factory = { context ->
+                    VideoView(context).apply {
+                        // El video no tiene sonido: no interrumpir la musica que este sonando.
+                        setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
+                        setOnCompletionListener { finish() }
+                        setOnErrorListener { _, _, _ -> finish(); true }
+                        setVideoURI(Uri.parse("android.resource://${context.packageName}/${R.raw.zeus_intro}"))
+                        start()
+                    }
+                },
+                onRelease = { it.stopPlayback() }
+            )
         }
     }
 
