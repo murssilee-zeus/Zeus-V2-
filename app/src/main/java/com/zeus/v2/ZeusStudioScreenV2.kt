@@ -130,7 +130,7 @@ private fun ZeusPresetDashboard(vm:EqViewModel,p:PunchViewModel){
    }
    Row(Modifier.weight(.92f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
     DashGroup("♨","Epicenter Bass Presets","Bajos profundos y controlados",ZOR,bass,Modifier.weight(1.05f)){applyDashPreset(vm,p,3,it)}
-    PreampDash(vm,Modifier.weight(1.65f))
+    PreampDash(vm,p,Modifier.weight(1.65f))
    }
   }
  }else{
@@ -139,7 +139,7 @@ private fun ZeusPresetDashboard(vm:EqViewModel,p:PunchViewModel){
    DashGroup("∿","Híbrido Presets","Equilibrio perfecto",ZP,hy,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,1,it)}
    DashGroup("♬","Spatial Presets","Sonido envolvente y amplio",ZG,sp,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,2,it)}
    DashGroup("♨","Epicenter Bass Presets","Bajos profundos y controlados",ZOR,bass,Modifier.fillMaxWidth().height(265.dp)){applyDashPreset(vm,p,3,it)}
-   PreampDash(vm,Modifier.fillMaxWidth().height(230.dp))
+   PreampDash(vm,p,Modifier.fillMaxWidth().height(230.dp))
   }
  }
 }
@@ -165,81 +165,62 @@ private fun DashGroup(icon:String,title:String,subtitle:String,accent:Color,item
 }
 
 @Composable
-private fun SpectrumDash(vm:EqViewModel, modifier:Modifier=Modifier){
- val engineOn=vm.isEngineRunning
- val hasSpectrum=vm.spectrum.any{it > -68f}
- val transition=rememberInfiniteTransition(label="zeus-dashboard-lightning")
- val travel by transition.animateFloat(0f,1f,infiniteRepeatable(tween(1450,easing=LinearEasing),RepeatMode.Reverse),label="zeus-lightning-travel")
- var energy=0f
- var bass=0f
- val count=vm.spectrum.size.coerceAtLeast(1)
- vm.spectrum.forEachIndexed{i,db->
-  val level=((db+72f)/54f).coerceIn(0f,1f)
-  energy+=level
-  if(i<count/5) bass+=level
- }
- energy=(energy/count).coerceIn(0f,1f)
- bass=(bass/(count/5).coerceAtLeast(1)).coerceIn(0f,1f)
- val intensity=if(hasSpectrum)(.25f+energy*.55f+bass*.8f).coerceIn(.25f,1f) else .22f
- Column(modifier.background(Color(0xFF050B15),RoundedCornerShape(8.dp)).border(1.dp,ZCY.copy(alpha=if(engineOn).8f else .25f),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){
-   Text("ZEUS ENERGY ARC",color=if(engineOn)ZCY else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-   Text(if(!engineOn)"OFF" else if(hasSpectrum)"LIVE" else "READY",color=if(!engineOn)ZM else if(hasSpectrum)ZPK else ZG,fontSize=7.sp,fontWeight=FontWeight.ExtraBold)
-  }
-  Canvas(Modifier.fillMaxWidth().weight(1f).padding(vertical=2.dp)){
-   if(!engineOn)return@Canvas
-   val w=size.width
-   val h=size.height
-   val mid=h*.5f
-   val phase=travel*6.28318f
-   val segments=54
-   val bolt=Path().apply{moveTo(0f,mid)}
-   for(i in 1..segments){
-    val x=w*i/segments
-    val envelope=kotlin.math.sin((i.toDouble()/segments)*Math.PI).toFloat()
-    val wave=kotlin.math.sin((i*2.41f+phase*2.1f).toDouble()).toFloat()*.36f+
-      kotlin.math.sin((i*5.13f-phase*1.45f).toDouble()).toFloat()*.19f
-    val lowPulse=if(hasSpectrum)bass*kotlin.math.sin((phase*1.7f).toDouble()).toFloat()*.22f else 0f
-    bolt.lineTo(x,mid+(wave+lowPulse)*h*(.35f+intensity*.78f)*envelope)
+private fun WaveDash(vm:EqViewModel,p:PunchViewModel,modifier:Modifier=Modifier){
+ val db by rememberUpdatedState(p.meterMasterRmsDbfs)
+ val engineOn by rememberUpdatedState(vm.isEngineRunning)
+ var amp by remember{mutableFloatStateOf(0f)}
+ var phase by remember{mutableFloatStateOf(0f)}
+ // Sigue el nivel general de la musica: sube rapido con cada golpe y baja suave.
+ LaunchedEffect(Unit){
+  var last=0L
+  var average=0f
+  while(true){
+   withFrameNanos{now->
+    val dt=if(last==0L) .016f else ((now-last)/1_000_000_000f).coerceIn(0f,.05f)
+    last=now
+    val level=if(engineOn)((db+45f)/39f).coerceIn(0f,1f) else 0f
+    average+=(level-average)*(dt*1.5f).coerceAtMost(1f)
+    val target=(level*.45f+(level-average).coerceAtLeast(0f)*3f).coerceIn(0f,1f)
+    val speed=if(target>amp) 25f else 7f
+    amp+=(target-amp)*(dt*speed).coerceAtMost(1f)
+    phase=(phase+dt*(3f+amp*9f))%(2f*Math.PI.toFloat()*100f)
    }
-   val blue=Color(0xFF168CFF)
-   val ice=Color(0xFFD9F5FF)
-   val glow=if(hasSpectrum)(.45f+intensity*.5f) else .34f
-   drawPath(bolt,blue.copy(alpha=glow*.20f),style=Stroke(width=h*.9f,cap=StrokeCap.Round))
-   drawPath(bolt,blue.copy(alpha=glow*.42f),style=Stroke(width=h*.48f,cap=StrokeCap.Round))
-   drawPath(bolt,blue.copy(alpha=glow),style=Stroke(width=h*.17f,cap=StrokeCap.Round))
-   drawPath(bolt,ice.copy(alpha=.72f+intensity*.25f),style=Stroke(width=1.5f,cap=StrokeCap.Round))
-   val sparkX=travel*w
-   drawCircle(ice.copy(alpha=.95f),radius=h*(.10f+intensity*.08f),center=Offset(sparkX,mid))
-   drawCircle(blue.copy(alpha=.42f),radius=h*(.32f+intensity*.18f),center=Offset(sparkX,mid))
   }
+ }
+ Canvas(modifier.background(Color(0xFF02040C),RoundedCornerShape(10.dp))){
+  val w=size.width
+  val mid=size.height*.5f
+  fun wave(cycles:Float,shift:Float,scale:Float):Path{
+   val path=Path()
+   val points=120
+   for(i in 0..points){
+    val t=i.toFloat()/points
+    val envelope=kotlin.math.sin(t*Math.PI.toFloat()).let{it*it}
+    val y=mid+kotlin.math.sin(t*cycles*6.28318f+phase*shift)*envelope*amp*scale*size.height*.45f
+    if(i==0) path.moveTo(0f,y) else path.lineTo(w*t,y)
+   }
+   return path
+  }
+  val blue=Color(0xFF1438FF)
+  val ice=Color(0xFFD6ECFF)
+  drawPath(wave(3.2f,-.8f,.75f),blue.copy(alpha=.85f),style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
+  drawPath(wave(4.6f,1.3f,.5f),blue.copy(alpha=.55f),style=Stroke(width=1.dp.toPx(),cap=StrokeCap.Round))
+  val main=wave(2.4f,1f,1f)
+  drawPath(main,blue.copy(alpha=.22f),style=Stroke(width=14.dp.toPx(),cap=StrokeCap.Round))
+  drawPath(main,blue.copy(alpha=.55f),style=Stroke(width=7.dp.toPx(),cap=StrokeCap.Round))
+  drawPath(main,ice,style=Stroke(width=2.5.dp.toPx(),cap=StrokeCap.Round))
  }
 }
 
 @Composable
-private fun PreampDash(vm:EqViewModel,modifier:Modifier){
- var edit by remember{mutableStateOf(false)}
- Column(modifier.fillMaxHeight().background(Color(0xFF080817),RoundedCornerShape(18.dp)).border(1.dp,ZP,RoundedCornerShape(18.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){Text("♛",color=ZP,fontSize=19.sp);Text("Pre-amp General",color=Color(0xFFE5C8FF),fontSize=14.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.padding(start=6.dp).weight(1f));Text("ZEUS v2.0",color=ZP,fontSize=8.sp)}
-  Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
-   Column(horizontalAlignment=Alignment.CenterHorizontally){
-    Box(Modifier.size(94.dp).clip(RoundedCornerShape(100)).background(Color(0xFF111020)).border(4.dp,ZP,RoundedCornerShape(100)).border(2.dp,ZPK.copy(alpha=.55f),RoundedCornerShape(100)).clickable{edit=true},contentAlignment=Alignment.Center){
-     Column(horizontalAlignment=Alignment.CenterHorizontally){Text(String.format(java.util.Locale.US,"%.1f",vm.preamp),color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold);Text("dB",color=ZT,fontSize=11.sp);Text("EDITAR",color=ZCY,fontSize=6.sp)}
-    }
-    Row(Modifier.width(142.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("−24 dB",color=ZT,fontSize=8.sp);Text("+24 dB",color=ZT,fontSize=8.sp)}
-    Slider(value=vm.preamp.coerceIn(-24f,24f),onValueChange={vm.preamp=it},valueRange=-24f..24f,modifier=Modifier.width(142.dp).height(22.dp),colors=SliderDefaults.colors(thumbColor=ZPK,activeTrackColor=ZP,inactiveTrackColor=ZGRID))
-   }
-   Column(Modifier.weight(1f).widthIn(min=120.dp,max=220.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-    SpectrumDash(vm,Modifier.fillMaxWidth().weight(1f).heightIn(min=66.dp,max=112.dp))
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-     DashStatus("∿","Modo actual",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter Bass"},ZCY)
-     DashStatus("⏻","Estado",if(vm.isEngineRunning)"Activo" else "En espera",if(vm.isEngineRunning) ZG else ZM)
-    }
-   }
+private fun PreampDash(vm:EqViewModel,p:PunchViewModel,modifier:Modifier){
+ Column(modifier.fillMaxHeight().background(Color(0xFF080817),RoundedCornerShape(18.dp)).border(1.dp,ZP,RoundedCornerShape(18.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+  WaveDash(vm,p,Modifier.fillMaxWidth().weight(1f))
+  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+   Box(Modifier.weight(1f)){DashStatus("∿","Modo actual",when{vm.spatialEnabled->"Spatial";vm.hiResEnabled&&vm.hiResEpicenterEnabled->"Híbrido";vm.hiResEnabled->"HiRes";else->"Epicenter Bass"},ZCY)}
+   Box(Modifier.weight(1f)){DashStatus("⏻","Estado",if(vm.isEngineRunning)"Activo" else "En espera",if(vm.isEngineRunning) ZG else ZM)}
   }
-  Text("Ganancia general de toda la cadena de procesamiento.",color=ZM,fontSize=7.sp)
  }
- if(edit) NumberDialog("Pre-amp General",vm.preamp,-24f,24f,"dB",{vm.preamp=it;edit=false},{edit=false})
 }
 
 @Composable
