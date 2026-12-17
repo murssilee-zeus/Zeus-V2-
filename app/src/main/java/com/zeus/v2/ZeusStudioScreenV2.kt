@@ -750,7 +750,7 @@ private fun AutoEqSafeCard(vm:EqViewModel){
   S("SWEEP · DETECCIÓN",p.epicenterSweepHz,30f..200f," Hz"){p.updateEpicenterSweep(it)}
   S("SUBGRAVE · FRECUENCIA",p.epicenterFrequencyHz,18f..150f," Hz"){p.updateEpicenterFrequency(it)}
   Text(if(!p.epicenterEnabled || p.epicenterAmount <= 0f) "OFF · módulo detenido" else "ACTIVO · 4 motores · POWER 0–12",color=if(!p.epicenterEnabled || p.epicenterAmount <= 0f) ZM else ZPK,fontSize=8.sp)
-  Text("En HI-RES usa el interruptor EPIC; SPATIAL siempre lo excluye.",color=ZM,fontSize=8.sp)
+  Text("En HI-RES usa el interruptor EPIC; en SPATIAL sigue el de EPICENTER.",color=ZM,fontSize=8.sp)
  }
 }
 
