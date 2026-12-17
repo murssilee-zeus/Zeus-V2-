@@ -173,7 +173,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
             harm += smooth * (p.harmonics - harm)
             sub *= gain * gate
             // Even harmonics help small speakers suggest the low note.
-            val generated = tanh(sub + sub * abs(sub) * harm * 0.6f)
+            val generated = softKnee(sub + sub * abs(sub) * harm * 0.6f)
 
             // No clipping here: the master limiter downstream handles headroom.
             pcm[i] = left + generated
@@ -187,6 +187,23 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         lastSubRmsDbfs = if (energy > 1e-18)
             (20.0 * log10(sqrt(energy / count))).toFloat().coerceIn(-120f, 0f)
         else -120f
+    }
+
+    /**
+     * Linear up to KNEE, then a smooth tanh roll-off that still ends at +/-1.
+     * Plain tanh already bends the signal at ~0.3, which flattened the sub's
+     * dynamics (the "rrrr" texture) when Power was high. This keeps the
+     * texture intact until the sub is really loud.
+     */
+    private fun softKnee(x: Float): Float {
+        val a = abs(x)
+        if (a <= KNEE) return x
+        val shaped = KNEE + (1f - KNEE) * tanh((a - KNEE) / (1f - KNEE))
+        return if (x < 0f) -shaped else shaped
+    }
+
+    private companion object {
+        const val KNEE = 0.55f
     }
 
     fun processStereo(pcm: ShortArray, size: Int = pcm.size) {
