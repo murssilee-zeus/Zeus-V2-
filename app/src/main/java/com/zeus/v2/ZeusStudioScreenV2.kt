@@ -197,17 +197,17 @@ private fun WaveDash(vm:EqViewModel,p:PunchViewModel,modifier:Modifier=Modifier)
  var style by rememberSaveable{mutableIntStateOf(0)}
  var full by rememberSaveable{mutableStateOf(false)}
  Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF02040C))){
-  Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) }
+  if(!full){ if(style<2) if(style<2) Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) } else ZeusMediaVisual(style,{amp},Modifier.fillMaxSize()) else ZeusMediaVisual(style,{amp},Modifier.fillMaxSize()) }
   Row(Modifier.align(Alignment.TopEnd).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-   AnimButton("⇄"){style=1-style}
+   AnimButton("⇄"){style=(style+1)%8}
    AnimButton("⛶"){full=true}
   }
  }
  if(full) Dialog(onDismissRequest={full=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
   Box(Modifier.fillMaxSize().background(Color.Black)){
-   Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) }
+   if(style<2) Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) } else ZeusMediaVisual(style,{amp},Modifier.fillMaxSize())
    Row(Modifier.align(Alignment.TopEnd).padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-    AnimButton("⇄"){style=1-style}
+    AnimButton("⇄"){style=(style+1)%8}
     AnimButton("✕"){full=false}
    }
   }
