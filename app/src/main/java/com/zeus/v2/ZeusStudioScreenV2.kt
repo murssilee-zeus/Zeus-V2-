@@ -336,8 +336,9 @@ private fun ZeusConsoleLandscape(vm:EqViewModel,punch:PunchViewModel){
                     Text("PREAMP",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
                     EditableBox("PREAMP",vm.preamp,"dB",-30f,12f,Modifier.width(104.dp)){vm.preamp=it}
                 }
-                Slider(value=vm.preamp.coerceIn(-30f,12f),onValueChange={vm.preamp=it},valueRange=-30f..12f,modifier=Modifier.fillMaxWidth().height(28.dp),colors=SliderDefaults.colors(thumbColor=ZP,activeTrackColor=ZP,inactiveTrackColor=ZGRID))
+                Slider(value=vm.preamp.coerceIn(-30f,12f),onValueChange={vm.preamp=it},enabled=!vm.preampAuto,valueRange=-30f..12f,modifier=Modifier.fillMaxWidth().height(28.dp),colors=SliderDefaults.colors(thumbColor=ZP,activeTrackColor=ZP,inactiveTrackColor=ZGRID))
             }
+            AutoGainCard(vm,punch)
             Card("SPECTRUM / EQ CURVE"){
                 Text("EQ GRAPH — prueba de estabilidad",color=ZT,fontSize=10.sp,fontWeight=FontWeight.Bold)
                 Text("18 Hz • 20 kHz • REAL-TIME",color=ZM,fontSize=7.sp)
@@ -551,9 +552,9 @@ private fun HarmanTargetsCard(vm:EqViewModel){
    }
    Column(Modifier.weight(1.15f)){ PunchCard(punch,vm); EpicenterCard(punch)
             SplMeterCard(punch); SpatialCard(vm) }
-   Column(Modifier.weight(.9f)){ Card("HEADROOM") {
-    S("HEADROOM",vm.headroomTrim,-12f..6f," dB"){vm.headroomTrim=it}
-    Text("Protección de salida",color=ZM,fontSize=8.sp)
+   Column(Modifier.weight(.9f),verticalArrangement=Arrangement.spacedBy(6.dp)){ AutoGainCard(vm,punch); Card("HEADROOM") {
+    if(!vm.headroomAuto) S("HEADROOM",vm.headroomTrim,-12f..6f," dB"){vm.headroomTrim=it}
+    Text(if(vm.headroomAuto) "Automático según Epicenter" else "Protección de salida",color=ZM,fontSize=8.sp)
    } }
   }
 
@@ -736,6 +737,23 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 @Composable private fun Card(title:String,content:@Composable ColumnScope.()->Unit){Column(Modifier.fillMaxWidth().background(ZSUR,RoundedCornerShape(7.dp)).border(1.dp,ZBR,RoundedCornerShape(7.dp)).padding(horizontal=8.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.width(3.dp).height(13.dp).background(ZP,RoundedCornerShape(2.dp)));Spacer(Modifier.width(6.dp));Text(title,color=ZT,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("●",color=ZP.copy(alpha=.55f),fontSize=7.sp)};content()}}
 @Composable private fun S(label:String,value:Float,range:ClosedFloatingPointRange<Float>,unit:String="",modifier:Modifier=Modifier.fillMaxWidth(),change:(Float)->Unit){Column(modifier){Row{Text(label,color=ZM,fontSize=9.sp,modifier=Modifier.weight(1f));var show by remember{mutableStateOf(false)}; Text(fmt(value)+unit,color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable{show=true}.padding(4.dp)); if(show){NumberDialog(label,value,range.start,range.endInclusive,unit,{change(it);show=false},{show=false})}};Slider(value=value.coerceIn(range.start,range.endInclusive),onValueChange=change,valueRange=range,modifier=Modifier.height(26.dp),colors=SliderDefaults.colors(thumbColor=ZP,activeTrackColor=ZP,inactiveTrackColor=ZGRID))}}
 
+@Composable private fun AutoGainCard(vm:EqViewModel,punch:PunchViewModel){
+ Card("PREAMP / HEADROOM AUTO"){
+  Row(verticalAlignment=Alignment.CenterVertically){
+   Text("PREAMP AUTO",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   Text(if(vm.preampAuto) fmt(vm.autoPreampDb())+" dB" else "MANUAL",color=ZM,fontSize=9.sp)
+   Spacer(Modifier.width(6.dp))
+   Switch(checked=vm.preampAuto,onCheckedChange={vm.preampAuto=it})
+  }
+  Row(verticalAlignment=Alignment.CenterVertically){
+   Text("HEADROOM AUTO",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   Text(if(vm.headroomAuto) fmt(vm.autoHeadroomDb(punch))+" dB" else "MANUAL",color=ZM,fontSize=9.sp)
+   Spacer(Modifier.width(6.dp))
+   Switch(checked=vm.headroomAuto,onCheckedChange={vm.headroomAuto=it})
+  }
+  Text("Total aplicado: "+fmt(vm.effectivePreGain(punch))+" dB",color=ZM,fontSize=8.sp)
+ }
+}
 @Composable private fun SubSismoCard(vm:EqViewModel,p:PunchViewModel){
  Card("SUB / SISMO (18Hz - 90Hz)"){
   Row(verticalAlignment=Alignment.CenterVertically){ Text("MÓDULO",color=ZT,fontSize=9.sp,modifier=Modifier.weight(1f)); Switch(checked=p.subSismoEnabled,onCheckedChange=p::updateSubSismoEnabled) }
@@ -806,7 +824,7 @@ private fun AutoEqSafeCard(vm:EqViewModel){
   S("Amount",p.amount,0f..100f," %"){p.updatePunchAmount(it)}
   S("Center",p.centerHz,35f..65f," Hz"){p.updatePunchCenter(it)}
   S("Q",p.q,.5f..3f){p.updatePunchQ(it)}
-  S("Headroom trim",vm.headroomTrim,-12f..6f," dB"){vm.headroomTrim=it}
+  if(!vm.headroomAuto) S("Headroom trim",vm.headroomTrim,-12f..6f," dB"){vm.headroomTrim=it}
  }
 }
 

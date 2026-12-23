@@ -40,6 +40,23 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
     var preamp by mutableFloatStateOf(-6.0f)
     /** Manual safety trim used by the Punch/Headroom UI; 0 dB preserves the existing DSP behavior. */
     var headroomTrim by mutableFloatStateOf(0f)
+    /** Automatic modes: when on, the manual preamp / headroom values are ignored (but kept). */
+    var preampAuto by mutableStateOf(false)
+    var headroomAuto by mutableStateOf(false)
+
+    fun autoPreampDb(): Float = ZeusAutoGain.preampDb(bands.toList(), subBoost)
+
+    fun autoHeadroomDb(punch: PunchViewModel): Float = ZeusAutoGain.headroomDb(
+        epicenterActive = punch.epicenterEnabled && (!hiResEnabled || hiResEpicenterEnabled),
+        epicenterPower = punch.epicenterAmount,
+        epicenterDrive = punch.epicenterDrive,
+        headphoneMode = punch.epicenterHeadphoneMode
+    )
+
+    /** Preamp + headroom that the engine really applies, honoring the auto switches. */
+    fun effectivePreGain(punch: PunchViewModel): Float =
+        (if (preampAuto) autoPreampDb() else preamp) +
+            (if (headroomAuto) autoHeadroomDb(punch) else headroomTrim)
     var subBoost by mutableFloatStateOf(0f)
 
     var limiterEnabled by mutableStateOf(true)
@@ -239,10 +256,13 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
         epicenterHeadphoneMode = punch?.epicenterHeadphoneMode ?: false,
         epicenterEnabled = punch?.epicenterEnabled ?: true,
         subSismoEnabled = punch?.subSismoEnabled ?: true,
-        bassPunchEnabled = punch?.bassPunchEnabled ?: true
+        bassPunchEnabled = punch?.bassPunchEnabled ?: true,
+        preampAuto = preampAuto,
+        headroomAuto = headroomAuto
     )
 
     fun loadFrom(s: EqSettings, punch: PunchViewModel? = null) {
+        preampAuto = s.preampAuto; headroomAuto = s.headroomAuto
         preamp = s.preGain; subBoost = s.subBoost; punch?.let { it.updateBassMono(s.bassMono); it.updateBassAmount(s.bassAmount); it.updateBassFrequency(s.bassFrequency); it.updateBassHarmonics(s.bassHarmonics); it.updatePunchAmount(s.punchAmount); it.updatePunchCenter(s.punchCenterHz); it.updatePunchQ(s.punchQ); it.updateEpicenterAmount(s.epicenterAmount); it.updateEpicenterDrive(s.epicenterDrive); it.updateEpicenterDepth(s.epicenterDepth); it.updateEpicenterHarmonics(s.epicenterHarmonics); it.updateEpicenterFrequency(s.epicenterFrequency); it.updateEpicenterSweep(s.epicenterSweep); it.updateEpicenterHeadphoneMode(s.epicenterHeadphoneMode); it.updateEpicenterEnabled(s.epicenterEnabled); it.updateSubSismoEnabled(s.subSismoEnabled); it.updateBassPunchEnabled(s.bassPunchEnabled) }; bands.clear(); bands.addAll(s.bands); limiterEnabled = s.limiterEnabled; limiterThreshold = s.limiterThreshold; limiterAttack = s.limiterAttack; limiterRelease = s.limiterRelease; limiterRatio = s.limiterRatio; limiterPostGain = s.limiterPostGain; compressorMultibandEnabled = s.compEnabled
         crossoverFrequencies[0] = s.cross1
         crossoverFrequencies[1] = s.cross2
