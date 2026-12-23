@@ -15,6 +15,7 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
 
     private var filters: List<StereoFilter> = emptyList()
     private var inputGain = 1f
+    private var cleanGain = 1f
 
     fun configure(
         settings: EqSettings,
@@ -32,6 +33,8 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
         val punchReserve = PunchControl.midBassGain(punch) * 0.65f
         val bassReserve = settings.bassAmount.coerceIn(0f, 100f) * 0.008f +
             settings.bassHarmonics.coerceIn(0f, 100f) * 0.003f
+        // Hi-Res y Spatial: solo preamp/headroom, sin las reservas de Punch y Bass.
+        cleanGain = dbToLinear(settings.preGain.coerceIn(-30f, 12f))
         inputGain = dbToLinear((settings.preGain - punchReserve - bassReserve).coerceIn(-30f, 12f))
     }
 
@@ -90,6 +93,12 @@ internal class ZeusPcmInputStage(private val sampleRate: Int) {
             buffer[i + 1] = right
             i += 2
         }
+    }
+
+    /** Aplica preamp/headroom sin tocar el tono (sin EQ). */
+    fun processGainOnly(buffer: FloatArray, size: Int = buffer.size) {
+        val n = size.coerceIn(0, buffer.size - buffer.size % 2)
+        for (i in 0 until n) buffer[i] *= cleanGain
     }
 
     fun reset() {

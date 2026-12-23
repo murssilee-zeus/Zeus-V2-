@@ -2,3 +2,9 @@
 # Claves de firma: nunca deben entrar al repositorio
 *.keystore
 *.jks
+
+# Archivos generados por la compilacion
+.gradle/
+build/
+**/build/
+local.properties

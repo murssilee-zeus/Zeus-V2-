@@ -399,11 +399,13 @@ class AudioEngine(private val context: Context) {
             zeusMbc?.processStereo(buffer, n)
         } else if (hiResEnabled && !settings.spatialEnabled) {
             // HI-RES keeps the source path clean; Epicenter is the only tone stage.
+            pcmInputStage?.processGainOnly(buffer, n)
             zeusEpicenter?.let {
                 it.enabled = isEpicenterActive()
                 it.processStereo(buffer, n)
             }
         } else if (!hiResEnabled && settings.spatialEnabled) {
+            pcmInputStage?.processGainOnly(buffer, n)
             atmosEngine?.let {
                 it.atmosImmersion = settings.spatialWidth.coerceIn(0f, 100f) / 100f
                 it.processAtmosPCM(buffer, n)
