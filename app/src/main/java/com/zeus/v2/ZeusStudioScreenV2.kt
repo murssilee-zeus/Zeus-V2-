@@ -187,28 +187,27 @@ private fun WaveDash(vm:EqViewModel,p:PunchViewModel,modifier:Modifier=Modifier)
    }
   }
  }
- Canvas(modifier.background(Color(0xFF02040C),RoundedCornerShape(10.dp))){
-  val w=size.width
-  val mid=size.height*.5f
-  fun wave(cycles:Float,shift:Float,scale:Float):Path{
-   val path=Path()
-   val points=120
-   for(i in 0..points){
-    val t=i.toFloat()/points
-    val envelope=kotlin.math.sin(t*Math.PI.toFloat()).let{it*it}
-    val y=mid+kotlin.math.sin(t*cycles*6.28318f+phase*shift)*envelope*amp*scale*size.height*.45f
-    if(i==0) path.moveTo(0f,y) else path.lineTo(w*t,y)
+ // Tunel de anillos rosa y azul: avanza, gira y late con la musica.
+ Canvas(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF02040C))){
+  val tau=2f*Math.PI.toFloat()
+  val reach=kotlin.math.hypot(size.width,size.height)*.55f
+  val flow=(phase/tau*.5f)%1f
+  val spin=phase*.1f
+  val rings=11
+  val dots=36
+  val pink=Color(0xFFFF4FD8)
+  val cyan=Color(0xFF28E0FF)
+  for(i in 0 until rings){
+   val t=(i+flow)/rings
+   val radius=reach*(.04f+t*t)*(1f+amp*.22f)
+   val dot=(.8f+t*3.2f).dp.toPx()*(1f+amp*.6f)
+   val alpha=((.25f+amp*.75f)*(t*3f).coerceAtMost(1f)*((1f-t)*5f).coerceAtMost(1f)).coerceIn(0f,1f)
+   for(j in 0 until dots){
+    val angle=j*tau/dots+spin
+    val center=Offset(size.width*.5f+radius*kotlin.math.cos(angle),size.height*.5f+radius*kotlin.math.sin(angle))
+    drawCircle(if(j%2==0) pink else cyan,radius=dot,center=center,alpha=alpha)
    }
-   return path
   }
-  val blue=Color(0xFF1438FF)
-  val ice=Color(0xFFD6ECFF)
-  drawPath(wave(3.2f,-.8f,.75f),blue.copy(alpha=.85f),style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
-  drawPath(wave(4.6f,1.3f,.5f),blue.copy(alpha=.55f),style=Stroke(width=1.dp.toPx(),cap=StrokeCap.Round))
-  val main=wave(2.4f,1f,1f)
-  drawPath(main,blue.copy(alpha=.22f),style=Stroke(width=14.dp.toPx(),cap=StrokeCap.Round))
-  drawPath(main,blue.copy(alpha=.55f),style=Stroke(width=7.dp.toPx(),cap=StrokeCap.Round))
-  drawPath(main,ice,style=Stroke(width=2.5.dp.toPx(),cap=StrokeCap.Round))
  }
 }
 
