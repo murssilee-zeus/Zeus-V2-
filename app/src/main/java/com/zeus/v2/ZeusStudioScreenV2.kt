@@ -1,5 +1,11 @@
 package com.zeus.v2
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -187,26 +193,77 @@ private fun WaveDash(vm:EqViewModel,p:PunchViewModel,modifier:Modifier=Modifier)
    }
   }
  }
- // Tunel de anillos rosa y azul: avanza, gira y late con la musica.
- Canvas(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF02040C))){
-  val tau=2f*Math.PI.toFloat()
-  val reach=kotlin.math.hypot(size.width,size.height)*.55f
-  val flow=(phase/tau*.5f)%1f
-  val spin=phase*.1f
-  val rings=11
-  val dots=36
-  val pink=Color(0xFFFF4FD8)
-  val cyan=Color(0xFF28E0FF)
-  for(i in 0 until rings){
-   val t=(i+flow)/rings
-   val radius=reach*(.04f+t*t)*(1f+amp*.22f)
-   val dot=(.8f+t*3.2f).dp.toPx()*(1f+amp*.6f)
-   val alpha=((.25f+amp*.75f)*(t*3f).coerceAtMost(1f)*((1f-t)*5f).coerceAtMost(1f)).coerceIn(0f,1f)
-   for(j in 0 until dots){
-    val angle=j*tau/dots+spin
-    val center=Offset(size.width*.5f+radius*kotlin.math.cos(angle),size.height*.5f+radius*kotlin.math.sin(angle))
-    drawCircle(if(j%2==0) pink else cyan,radius=dot,center=center,alpha=alpha)
+ // La eleccion de animacion y la pantalla completa sobreviven al girar el telefono.
+ var style by rememberSaveable{mutableIntStateOf(0)}
+ var full by rememberSaveable{mutableStateOf(false)}
+ Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF02040C))){
+  Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) }
+  Row(Modifier.align(Alignment.TopEnd).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   AnimButton("⇄"){style=1-style}
+   AnimButton("⛶"){full=true}
+  }
+ }
+ if(full) Dialog(onDismissRequest={full=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+  Box(Modifier.fillMaxSize().background(Color.Black)){
+   Canvas(Modifier.fillMaxSize().clipToBounds()){ if(style==0) ringTunnel(phase,amp) else colorFan(phase,amp) }
+   Row(Modifier.align(Alignment.TopEnd).padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    AnimButton("⇄"){style=1-style}
+    AnimButton("✕"){full=false}
    }
+  }
+ }
+}
+
+@Composable
+private fun AnimButton(icon:String,onClick:()->Unit){
+ Box(Modifier.size(34.dp).clip(RoundedCornerShape(100)).background(Color.Black.copy(alpha=.6f)).clickable(onClick=onClick),contentAlignment=Alignment.Center){
+  Text(icon,color=Color.White,fontSize=16.sp)
+ }
+}
+
+// Tunel de anillos rosa y azul: avanza, gira y late con la musica.
+private fun DrawScope.ringTunnel(phase:Float,amp:Float){
+ val tau=2f*Math.PI.toFloat()
+ val reach=kotlin.math.hypot(size.width,size.height)*.55f
+ val flow=(phase/tau*.5f)%1f
+ val spin=phase*.1f
+ val rings=11
+ val dots=36
+ val pink=Color(0xFFFF4FD8)
+ val cyan=Color(0xFF28E0FF)
+ for(i in 0 until rings){
+  val t=(i+flow)/rings
+  val radius=reach*(.04f+t*t)*(1f+amp*.22f)
+  val dot=(.8f+t*3.2f).dp.toPx()*(1f+amp*.6f)
+  val alpha=((.25f+amp*.75f)*(t*3f).coerceAtMost(1f)*((1f-t)*5f).coerceAtMost(1f)).coerceIn(0f,1f)
+  for(j in 0 until dots){
+   val angle=j*tau/dots+spin
+   val center=Offset(size.width*.5f+radius*kotlin.math.cos(angle),size.height*.5f+radius*kotlin.math.sin(angle))
+   drawCircle(if(j%2==0) pink else cyan,radius=dot,center=center,alpha=alpha)
+  }
+ }
+}
+
+// Abanico multicolor: puntos alargados que salen del centro y cambian de color.
+private fun DrawScope.colorFan(phase:Float,amp:Float){
+ val tau=2f*Math.PI.toFloat()
+ val reach=kotlin.math.hypot(size.width,size.height)*.55f
+ val flow=(phase/tau*.5f)%1f
+ val shift=phase/tau*36f
+ val rays=60
+ val rings=16
+ for(j in 0 until rays){
+  val angle=j*tau/rays
+  val dx=kotlin.math.cos(angle)
+  val dy=kotlin.math.sin(angle)
+  val color=Color.hsv((j*720f/rays+shift)%360f,.9f,(.55f+amp*.45f).coerceIn(0f,1f))
+  for(i in 0 until rings){
+   val t=(i+flow+(j%2)*.5f)/(rings+.5f)
+   val radius=reach*(.03f+t*t)*(1f+amp*.18f)
+   val width=(.6f+t*5f).dp.toPx()*(1f+amp*.4f)
+   val half=width*(.3f+amp*.5f)
+   drawLine(color,Offset(center.x+dx*(radius-half),center.y+dy*(radius-half)),Offset(center.x+dx*(radius+half),center.y+dy*(radius+half)),
+    strokeWidth=width,cap=StrokeCap.Round,alpha=(t*4f).coerceAtMost(1f)*((1f-t)*5f).coerceIn(0f,1f))
   }
  }
 }
