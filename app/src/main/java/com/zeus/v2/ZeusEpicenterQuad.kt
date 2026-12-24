@@ -126,7 +126,7 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
         if (n < 2) return
 
         val targetGain = if (!enabled || p.amount <= 0f) 0f else
-            p.amount * 10.5f * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
+            p.amount * (if (classicPunch) 9f else 10.5f) * (1f + p.drive * 0.6f) * (0.85f + p.depth * 0.3f) *
                 (if (headphoneMode) 0.65f else 1f)
 
         if (targetGain == 0f && gain < 0.0001f) {
@@ -173,7 +173,8 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
             harm += smooth * (p.harmonics - harm)
             sub *= gain * gate
             // Even harmonics help small speakers suggest the low note.
-            val generated = softKnee(sub + sub * abs(sub) * harm * 0.6f)
+            val shaped = sub + sub * abs(sub) * harm * 0.6f
+            val generated = if (classicPunch) tanh(shaped) else softKnee(shaped)
 
             // No clipping here: the master limiter downstream handles headroom.
             pcm[i] = left + generated
@@ -188,6 +189,9 @@ class ZeusEpicenterQuad(private val sampleRate: Int) {
             (20.0 * log10(sqrt(energy / count))).toFloat().coerceIn(-120f, 0f)
         else -120f
     }
+
+    /** A/B: the Epicenter curve and level of 13 Dec (plain tanh, 9x). */
+    @Volatile var classicPunch = false
 
     /**
      * Linear up to KNEE, then a smooth tanh roll-off that still ends at +/-1.

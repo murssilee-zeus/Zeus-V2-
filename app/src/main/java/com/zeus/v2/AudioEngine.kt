@@ -44,6 +44,8 @@ class AudioEngine(private val context: Context) {
     /** A/B switch: ULTRA 64 replaces multiband + limiter in Epicenter Bass mode. */
     @Volatile var ultra64Enabled = false
     private var ultra64WasActive = false
+    var classicPunch = false
+        set(value) { field = value; zeusEpicenter?.classicPunch = value }
 
     @Volatile
     private var pcmAtmosEnabled = false
@@ -252,6 +254,7 @@ class AudioEngine(private val context: Context) {
                 // Hybrid Hi-Res + Epicenter: only the independent low-frequency
                 // exciter is allowed to touch the Hi-Res PCM route.
                 it.enabled = isEpicenterActive()
+                it.classicPunch = classicPunch
                 applyEpicenter(it)
             }
 

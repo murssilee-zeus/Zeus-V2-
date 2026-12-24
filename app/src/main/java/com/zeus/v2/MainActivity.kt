@@ -156,6 +156,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(punch.epicenterEnabled, punch.subSismoEnabled, punch.bassPunchEnabled) { audioService?.audioEngine?.setEpicenterEnabled(punch.epicenterEnabled); audioService?.audioEngine?.setSubSismoEnabled(punch.subSismoEnabled); audioService?.audioEngine?.setBassPunchEnabled(punch.bassPunchEnabled) }
         LaunchedEffect(audioService, vm.preamp, vm.headroomTrim, vm.preampAuto, vm.headroomAuto, vm.bands.toList(), vm.subBoost, vm.hiResEnabled, vm.hiResEpicenterEnabled, punch.epicenterEnabled, punch.epicenterAmount, punch.epicenterDrive, punch.epicenterHeadphoneMode) { audioService?.audioEngine?.setPreGain(vm.effectivePreGain(punch)) }
         LaunchedEffect(audioService, vm.ultra64Enabled) { audioService?.audioEngine?.ultra64Enabled = vm.ultra64Enabled }
+        LaunchedEffect(audioService, vm.classicPunch) { audioService?.audioEngine?.classicPunch = vm.classicPunch }
         LaunchedEffect(vm.hiResEnabled) { audioService?.audioEngine?.setHiResEnabled(vm.hiResEnabled) }
         LaunchedEffect(vm.hiResEpicenterEnabled) { audioService?.audioEngine?.setHiResEpicenterEnabled(vm.hiResEpicenterEnabled) }
         LaunchedEffect(vm.spatialEnabled, vm.spatialWidth) { audioService?.audioEngine?.setSpatialEnabled(vm.spatialEnabled); audioService?.audioEngine?.setSpatialWidth(vm.spatialWidth) }
