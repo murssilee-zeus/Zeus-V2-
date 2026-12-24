@@ -40,6 +40,10 @@ class AudioEngine(private val context: Context) {
     private var pcmFloatBuffer: ZeusFloatPcmBuffer? = null
     private var pcmInputStage: ZeusPcmInputStage? = null
     private var pcmTruePeakLimiter: ZeusPcmTruePeakLimiter? = null
+    private var zeusUltra64: ZeusUltra64? = null
+    /** A/B switch: ULTRA 64 replaces multiband + limiter in Epicenter Bass mode. */
+    @Volatile var ultra64Enabled = false
+    private var ultra64WasActive = false
 
     @Volatile
     private var pcmAtmosEnabled = false
@@ -231,6 +235,8 @@ class AudioEngine(private val context: Context) {
                         .coerceIn(0f, 100f) / 100f
             }
 
+        zeusUltra64 = ZeusUltra64(sampleRate)
+
         zeusMbc =
             ZeusMultibandCompressor(sampleRate).also {
                 applyZeusMbc(it)
@@ -257,6 +263,8 @@ class AudioEngine(private val context: Context) {
             it.configure(settings, punch, pipelineEnabled, lowShelfTag, peakTag, highShelfTag)
         }
         pcmTruePeakLimiter = ZeusPcmTruePeakLimiter(sampleRate).also { it.configure(settings) }
+        configureUltraLimiter()
+        ultra64WasActive = false
 
         pcmAtmosEnabled = true
         // The custom PCM bus owns all DSP while active. Disable session effects
@@ -381,6 +389,13 @@ class AudioEngine(private val context: Context) {
         val n = size.coerceIn(0, buffer.size - (buffer.size % 2))
         if (n < 2) return 0
 
+        val ultra = ultra64Enabled && !hiResEnabled && !settings.spatialEnabled && zeusUltra64 != null
+        if (ultra != ultra64WasActive) {
+            // Drop stale audio left in the path that is about to start.
+            if (ultra) zeusUltra64?.reset() else { zeusMbc?.reset(); pcmTruePeakLimiter?.reset() }
+            ultra64WasActive = ultra
+        }
+
         if (!hiResEnabled && !settings.spatialEnabled) {
             // Single ZEUS BASS PCM chain:
             // Preamp/Headroom -> Parametric EQ -> Epicenter Quad ->
@@ -396,7 +411,7 @@ class AudioEngine(private val context: Context) {
                 zeusSubSismi?.processStereo(buffer, n)
             }
             // Four compressor bands use three crossover boundaries.
-            zeusMbc?.processStereo(buffer, n)
+            if (!ultra) zeusMbc?.processStereo(buffer, n)
         } else if (hiResEnabled && !settings.spatialEnabled) {
             // HI-RES keeps the source path clean; Epicenter is the only tone stage.
             pcmInputStage?.processGainOnly(buffer, n)
@@ -418,7 +433,7 @@ class AudioEngine(private val context: Context) {
         }
 
         // Final stereo-linked 4x inter-sample peak protection with 5 ms lookahead.
-        pcmTruePeakLimiter?.process(buffer, n)
+        if (ultra) zeusUltra64?.process(buffer, n) else pcmTruePeakLimiter?.process(buffer, n)
         publishPcmMeters(buffer, n)
         return pcmFloatBuffer?.write(buffer, 0, n) ?: 0
     }
@@ -492,6 +507,7 @@ class AudioEngine(private val context: Context) {
         pcmTruePeakLimiter?.reset()
         pcmInputStage = null
         pcmTruePeakLimiter = null
+        zeusUltra64 = null
         atmosEngine?.reset()
         zeusMbc?.reset()
         zeusEpicenter?.reset()
@@ -1296,6 +1312,16 @@ class AudioEngine(private val context: Context) {
     // NATIVE ZEUS MBC
     // ---------------------------------------------------------
 
+    private fun configureUltraLimiter() {
+        zeusUltra64?.configureLimiter(
+            settings.limiterEnabled,
+            settings.limiterThreshold,
+            settings.limiterRatio,
+            settings.limiterPostGain,
+            settings.limiterRelease
+        )
+    }
+
     private fun applyZeusMbc(
         target: ZeusMultibandCompressor? = zeusMbc
     ) {
@@ -1371,6 +1397,62 @@ class AudioEngine(private val context: Context) {
             ),
             settings.cross4
         )
+
+        zeusUltra64?.configureCompressor(
+            mbc.enabled,
+            settings.cross1,
+            settings.cross2,
+            settings.cross3,
+
+            floatArrayOf(
+                bassThreshold,
+                settings.compThLoMid,
+                settings.compThHiMid,
+                settings.compThHigh
+            ),
+
+            floatArrayOf(
+                bassRatio,
+                settings.compRatioLoMid,
+                settings.compRatioHiMid,
+                settings.compRatioHigh
+            ),
+
+            floatArrayOf(
+                settings.compKneeLow,
+                settings.compKneeLoMid,
+                settings.compKneeHiMid,
+                settings.compKneeHigh
+            ),
+
+            floatArrayOf(
+                bassAttack,
+                settings.compAttackLoMid,
+                settings.compAttackHiMid,
+                settings.compAttackHigh
+            ),
+
+            floatArrayOf(
+                bassRelease,
+                settings.compReleaseLoMid,
+                settings.compReleaseHiMid,
+                settings.compReleaseHigh
+            ),
+
+            floatArrayOf(
+                settings.compPreGainLow,
+                settings.compPreGainLoMid,
+                settings.compPreGainHiMid,
+                settings.compPreGainHigh
+            ),
+
+            floatArrayOf(
+                settings.compPostGainLow,
+                settings.compPostGainLoMid,
+                settings.compPostGainHiMid,
+                settings.compPostGainHigh
+            )
+        )
     }
 
     private fun applyBassEvolution(target: ZeusBassEvolution? = zeusBassEvolution) {
@@ -1422,6 +1504,7 @@ class AudioEngine(private val context: Context) {
     private fun applyLimiter() {
 
         pcmTruePeakLimiter?.configure(settings)
+        configureUltraLimiter()
         val dp = dynamicsProcessing ?: return
 
         try {

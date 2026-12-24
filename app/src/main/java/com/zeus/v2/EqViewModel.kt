@@ -69,6 +69,7 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
     var pipelineEnabled by mutableStateOf(true)
     var audioSessionEnabled by mutableStateOf(false)
     /** Hi-Res acoustic mode. */
+    var ultra64Enabled by mutableStateOf(false)
     var hiResEnabled by mutableStateOf(false)
     var hiResEpicenterEnabled by mutableStateOf(true)
     var spatialEnabled by mutableStateOf(false)
@@ -257,12 +258,13 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
         epicenterEnabled = punch?.epicenterEnabled ?: true,
         subSismoEnabled = punch?.subSismoEnabled ?: true,
         bassPunchEnabled = punch?.bassPunchEnabled ?: true,
+        ultra64Enabled = ultra64Enabled,
         preampAuto = preampAuto,
         headroomAuto = headroomAuto
     )
 
     fun loadFrom(s: EqSettings, punch: PunchViewModel? = null) {
-        preampAuto = s.preampAuto; headroomAuto = s.headroomAuto
+        ultra64Enabled = s.ultra64Enabled; preampAuto = s.preampAuto; headroomAuto = s.headroomAuto
         preamp = s.preGain; subBoost = s.subBoost; punch?.let { it.updateBassMono(s.bassMono); it.updateBassAmount(s.bassAmount); it.updateBassFrequency(s.bassFrequency); it.updateBassHarmonics(s.bassHarmonics); it.updatePunchAmount(s.punchAmount); it.updatePunchCenter(s.punchCenterHz); it.updatePunchQ(s.punchQ); it.updateEpicenterAmount(s.epicenterAmount); it.updateEpicenterDrive(s.epicenterDrive); it.updateEpicenterDepth(s.epicenterDepth); it.updateEpicenterHarmonics(s.epicenterHarmonics); it.updateEpicenterFrequency(s.epicenterFrequency); it.updateEpicenterSweep(s.epicenterSweep); it.updateEpicenterHeadphoneMode(s.epicenterHeadphoneMode); it.updateEpicenterEnabled(s.epicenterEnabled); it.updateSubSismoEnabled(s.subSismoEnabled); it.updateBassPunchEnabled(s.bassPunchEnabled) }; bands.clear(); bands.addAll(s.bands); limiterEnabled = s.limiterEnabled; limiterThreshold = s.limiterThreshold; limiterAttack = s.limiterAttack; limiterRelease = s.limiterRelease; limiterRatio = s.limiterRatio; limiterPostGain = s.limiterPostGain; compressorMultibandEnabled = s.compEnabled
         crossoverFrequencies[0] = s.cross1
         crossoverFrequencies[1] = s.cross2

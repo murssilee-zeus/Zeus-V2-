@@ -86,6 +86,7 @@ fun ZeusStudioScreenV2(vm:EqViewModel,punch:PunchViewModel,onToggleEngine:()->Un
   Row(Modifier.fillMaxWidth().padding(top=4.dp),verticalAlignment=Alignment.CenterVertically){
    Text(if(vm.isEngineRunning)"● ACTIVO" else "○ DETENIDO",color=if(vm.isEngineRunning)ZG else ZM,fontSize=9.sp,modifier=Modifier.weight(1f).clickable{onToggleEngine()})
    Text(if(showPresetDashboard)"ABRIR ESTUDIO" else "VOLVER A PRESETS",color=ZCY,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=8.dp).clickable{showPresetDashboard=!showPresetDashboard}.padding(6.dp))
+   Text(if(vm.ultra64Enabled)"ULTRA 64 ●" else "ULTRA 64 ○",color=if(vm.ultra64Enabled)Color.Black else ZM,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=8.dp).background(if(vm.ultra64Enabled)ZCY else ZSUR,RoundedCornerShape(7.dp)).border(1.dp,ZCY,RoundedCornerShape(7.dp)).clickable{vm.ultra64Enabled=!vm.ultra64Enabled}.padding(horizontal=10.dp,vertical=6.dp))
    Text("GUARDAR",color=Color.White,fontSize=9.sp,modifier=Modifier.background(Color(0xFF0E4D3A),RoundedCornerShape(7.dp)).border(1.dp,ZG,RoundedCornerShape(7.dp)).clickable{onSave()}.padding(horizontal=12.dp,vertical=6.dp))
   }
   if(showMenu){
