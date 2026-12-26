@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Zeus-V2</string>
-    <string name="eq_tile_label">Zeus EQ</string>
+    <string name="app_name">Zeus Sub</string>
+    <string name="eq_tile_label">Zeus Sub</string>
     <string name="eq_section">Equalizer V2</string>
     <string name="crossover_section">Crossover Multiband</string>
     <string name="limiter_section">Limiter</string>

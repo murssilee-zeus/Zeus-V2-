@@ -14,6 +14,7 @@ android {
 
     defaultConfig {
         applicationId "com.zeus.v2"
+        applicationIdSuffix ".sub" // version de prueba: se instala aparte de Zeus-V2
         minSdk 28   // DynamicsProcessing requires API 28+
         targetSdk 34
         versionCode buildVersionCode
