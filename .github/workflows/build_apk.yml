@@ -3,7 +3,7 @@ name: Build Zeus-V2 APK
 # Build normal APKs; publish a downloadable prerelease for Bass Evolution only.
 on:
   push:
-    branches: [ main, master, fix/punch-v2, fix/cross4-controls-v2, feature/zeus-bass-evolution, feature/epicenter-quad-motors, feature/onda-azul, feature/video-arranque, claude/tunel-ritmo, claude/base-64bits, claude/motor-ultra-64 ]
+    branches: [ main, master, fix/punch-v2, fix/cross4-controls-v2, feature/zeus-bass-evolution, feature/epicenter-quad-motors, feature/onda-azul, feature/video-arranque, claude/tunel-ritmo, claude/base-64bits, claude/motor-ultra-64, claude/epicenter-subwoofer ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

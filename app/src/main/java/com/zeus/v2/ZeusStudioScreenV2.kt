@@ -789,6 +789,7 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 
 @Composable private fun EpicenterCard(p:PunchViewModel){
  Card("EPICENTER · ZEUS BASS"){
+  EpicenterSubwoofer(active=p.epicenterEnabled && p.epicenterAmount > 0f, levelDbfs=p.meterEpicenterRmsDbfs)
   Row(verticalAlignment=Alignment.CenterVertically){ Text("MOTOR CUÁDRUPLE",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); Switch(checked=p.epicenterEnabled,onCheckedChange=p::updateEpicenterEnabled) }
   Text(if(p.epicenterEnabled) "4 motores paralelos · salida mono centrada" else "EPICENTER APAGADO",color=ZM,fontSize=9.sp)
   Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp), modifier=Modifier.fillMaxWidth()){
