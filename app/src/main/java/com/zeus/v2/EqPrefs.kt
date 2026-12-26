@@ -2,12 +2,44 @@ package com.zeus.v2
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 object EqPrefs {
     private const val PREFS = "zeus_eq_cfg"
     private const val KEY = "config_v1"
     private const val NAMED_KEY = "named_presets_v1"
+
+    /** Cambia al importar, para que la lista en pantalla se vuelva a leer. */
+    var namedRevision by mutableIntStateOf(0)
+        private set
+
+    /** Archivo exportado: el estado actual mas toda la lista de "Mis configuraciones". */
+    fun exportJson(context: Context, current: EqSettings): String {
+        val out = JSONObject(current.toJson())
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(NAMED_KEY, "{}") ?: "{}"
+        out.put("namedPresets", JSONObject(raw))
+        return out.toString()
+    }
+
+    /** Suma las configuraciones del archivo a las que ya existen. Devuelve cuantas trajo. */
+    fun importNamed(context: Context, json: String): Int {
+        val incoming = JSONObject(json).optJSONObject("namedPresets") ?: return 0
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val root = JSONObject(prefs.getString(NAMED_KEY, "{}") ?: "{}")
+        val keys = incoming.keys()
+        var count = 0
+        while (keys.hasNext()) {
+            val name = keys.next()
+            root.put(name, incoming.getString(name))
+            count++
+        }
+        prefs.edit().putString(NAMED_KEY, root.toString()).apply()
+        namedRevision++
+        return count
+    }
 
     fun save(context: Context, settings: EqSettings) {
         try {

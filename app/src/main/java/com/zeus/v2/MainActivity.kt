@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         val punch: PunchViewModel = viewModel()
         val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) runCatching {
-                contentResolver.openOutputStream(uri)?.use { it.write(vm.toSettings(punch).toJson().toByteArray(Charsets.UTF_8)) } ?: error("No se pudo abrir el archivo")
+                contentResolver.openOutputStream(uri)?.use { it.write(EqPrefs.exportJson(this@MainActivity, vm.toSettings(punch)).toByteArray(Charsets.UTF_8)) } ?: error("No se pudo abrir el archivo")
                 Toast.makeText(this@MainActivity, "Configuración exportada", Toast.LENGTH_SHORT).show()
             }.onFailure { Toast.makeText(this@MainActivity, "No se pudo exportar: ${it.message ?: "Error desconocido"}", Toast.LENGTH_LONG).show() }
         }
@@ -121,18 +121,9 @@ class MainActivity : ComponentActivity() {
             if (uri != null) runCatching {
                 val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("No se pudo leer el archivo")
                 val settings = EqSettings.fromJson(json)
-                vm.loadFrom(settings)
-                punch.updateBassMono(settings.bassMono)
-                punch.updateBassAmount(settings.bassAmount)
-                punch.updatePunchAmount(settings.bassPunch)
-                punch.updateBassHarmonics(settings.bassHarmonics)
-                punch.updateEpicenterAmount(settings.epicenterAmount)
-                punch.updateEpicenterDrive(settings.epicenterDrive)
-                punch.updateEpicenterDepth(settings.epicenterDepth)
-                punch.updateEpicenterHarmonics(settings.epicenterHarmonics)
-                punch.updateEpicenterFrequency(settings.epicenterFrequency)
-                punch.updateEpicenterSweep(settings.epicenterSweep)
-                vm.saveSettings()
+                val restored = EqPrefs.importNamed(this@MainActivity, json)
+                vm.loadFrom(settings, punch)
+                vm.saveSettings(punch)
                 punch.save()
                 audioService?.audioEngine?.let { e ->
                     e.settings = vm.toSettings(punch)
@@ -145,7 +136,7 @@ class MainActivity : ComponentActivity() {
                     e.applyAll()
                     e.setPreGain(vm.effectivePreGain(punch))
                 }
-                Toast.makeText(this@MainActivity, "Configuración importada y aplicada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Configuración importada y aplicada ($restored guardadas)", Toast.LENGTH_SHORT).show()
             }.onFailure { Toast.makeText(this@MainActivity, "No se pudo importar: ${it.message ?: "JSON inválido"}", Toast.LENGTH_LONG).show() }
         }
 

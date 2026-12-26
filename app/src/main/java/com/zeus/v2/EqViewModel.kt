@@ -262,12 +262,13 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
         ultra64Enabled = ultra64Enabled,
         classicPunch = classicPunch,
         preampAuto = preampAuto,
-        headroomAuto = headroomAuto
+        headroomAuto = headroomAuto,
+        subFrequency = subFrequencyHz
     )
 
     fun loadFrom(s: EqSettings, punch: PunchViewModel? = null) {
         ultra64Enabled = s.ultra64Enabled; classicPunch = s.classicPunch; preampAuto = s.preampAuto; headroomAuto = s.headroomAuto
-        preamp = s.preGain; subBoost = s.subBoost; punch?.let { it.updateBassMono(s.bassMono); it.updateBassAmount(s.bassAmount); it.updateBassFrequency(s.bassFrequency); it.updateBassHarmonics(s.bassHarmonics); it.updatePunchAmount(s.punchAmount); it.updatePunchCenter(s.punchCenterHz); it.updatePunchQ(s.punchQ); it.updateEpicenterAmount(s.epicenterAmount); it.updateEpicenterDrive(s.epicenterDrive); it.updateEpicenterDepth(s.epicenterDepth); it.updateEpicenterHarmonics(s.epicenterHarmonics); it.updateEpicenterFrequency(s.epicenterFrequency); it.updateEpicenterSweep(s.epicenterSweep); it.updateEpicenterHeadphoneMode(s.epicenterHeadphoneMode); it.updateEpicenterEnabled(s.epicenterEnabled); it.updateSubSismoEnabled(s.subSismoEnabled); it.updateBassPunchEnabled(s.bassPunchEnabled) }; bands.clear(); bands.addAll(s.bands); limiterEnabled = s.limiterEnabled; limiterThreshold = s.limiterThreshold; limiterAttack = s.limiterAttack; limiterRelease = s.limiterRelease; limiterRatio = s.limiterRatio; limiterPostGain = s.limiterPostGain; compressorMultibandEnabled = s.compEnabled
+        preamp = s.preGain; subBoost = s.subBoost; subFrequencyHz = s.subFrequency; punch?.let { it.updateBassMono(s.bassMono); it.updateBassAmount(s.bassAmount); it.updateBassFrequency(s.bassFrequency); it.updateBassHarmonics(s.bassHarmonics); it.updatePunchAmount(s.punchAmount); it.updatePunchCenter(s.punchCenterHz); it.updatePunchQ(s.punchQ); it.updateEpicenterAmount(s.epicenterAmount); it.updateEpicenterDrive(s.epicenterDrive); it.updateEpicenterDepth(s.epicenterDepth); it.updateEpicenterHarmonics(s.epicenterHarmonics); it.updateEpicenterFrequency(s.epicenterFrequency); it.updateEpicenterSweep(s.epicenterSweep); it.updateEpicenterHeadphoneMode(s.epicenterHeadphoneMode); it.updateEpicenterEnabled(s.epicenterEnabled); it.updateSubSismoEnabled(s.subSismoEnabled); it.updateBassPunchEnabled(s.bassPunchEnabled) }; bands.clear(); bands.addAll(s.bands); limiterEnabled = s.limiterEnabled; limiterThreshold = s.limiterThreshold; limiterAttack = s.limiterAttack; limiterRelease = s.limiterRelease; limiterRatio = s.limiterRatio; limiterPostGain = s.limiterPostGain; compressorMultibandEnabled = s.compEnabled
         crossoverFrequencies[0] = s.cross1
         crossoverFrequencies[1] = s.cross2
         crossoverFrequencies[2] = s.cross3
