@@ -22,6 +22,14 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -287,44 +295,6 @@ private fun DashStatus(icon:String,label:String,value:String,accent:Color){
   Text(icon,color=accent,fontSize=21.sp);Column(Modifier.padding(start=7.dp)){Text(label,color=ZM,fontSize=8.sp);Text(value,color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold)}
  }
 }
-private fun applyDashPreset(vm:EqViewModel,p:PunchViewModel,group:Int,index:Int){
- val gains=listOf(
-  listOf(0f,.2f,0f,0f,.3f,.4f,.5f,.7f,.8f,.7f),
-  listOf(1f,1.3f,.8f,.2f,.5f,.9f,.6f,.2f,0f,-.2f),
-  listOf(0f,.4f,.7f,.4f,0f,.8f,1.2f,1.5f,1.8f,1.5f),
-  listOf(1.5f,2f,1.2f,0f,0f,.5f,1f,1.2f,1f,.8f),
-  listOf(0f,.5f,.2f,-.2f,0f,.5f,.5f,.6f,.8f,.8f),
-  listOf(.8f,1f,.5f,0f,.2f,.8f,1f,1.4f,1.5f,1.3f))
- val base=createDefaultBands()
- if(base.isNotEmpty()){
-  val source=gains[index]
-  val scale=when(group){0->1f;1->1.6f;2->1.8f;else->2f}
-  vm.bands.clear()
-  vm.bands.addAll(base.mapIndexed{i,b->
-   val pos=if(base.size<=1)0f else i.toFloat()*source.lastIndex/(base.lastIndex)
-   val lo=kotlin.math.floor(pos).toInt().coerceIn(0,source.lastIndex)
-   val hi=(lo+1).coerceAtMost(source.lastIndex)
-   val t=pos-lo
-   val interpolated=source[lo]+(source[hi]-source[lo])*t
-   b.copy(gain=(interpolated*scale).coerceIn(-4f,4f),enabled=true)
-  })
-  vm.selectBand(0)
- }
- vm.preamp=when(group){0->-2.5f-(index%3)*.35f;1->-4f;2->-3.5f;else->-5.5f}
- vm.subBoost=when(group){3->(4f+index*1.2f).coerceAtMost(10f);1->2f;else->0f}
- vm.spatialEnabled=group==2;vm.hiResEnabled=group==0||group==1;vm.hiResEpicenterEnabled=group==1
- vm.spatialWidth=if(group==2)(58f+index*6f).coerceAtMost(95f) else 35f
- vm.compressorMultibandEnabled=group!=0||index>1;vm.limiterEnabled=true;vm.limiterThreshold=if(group==3)-1.2f else -2f
- when(group){
-  0->{p.updateBassAmount(0f);p.updateEpicenterAmount(0f)}
-  1->{p.updateBassAmount(25f+index*5f);p.updateBassHarmonics(15f+index*8f);p.updateEpicenterAmount(2f+index*.6f);p.updateEpicenterDrive(28f+index*7f);p.updateEpicenterDepth(38f+index*6f);p.updateEpicenterHarmonics(20f+index*8f)}
-  2->{p.updateBassAmount(0f);p.updateEpicenterAmount(0f)}
-  3->{p.updateBassAmount(45f+index*8f);p.updateBassFrequency(listOf(38f,48f,32f,55f,42f,24f)[index]);p.updateBassHarmonics(28f+index*9f)
-   p.updateEpicenterAmount(listOf(9.5f,8f,10f,7f,11f,9f)[index]);p.updateEpicenterDrive(70f+index*4f);p.updateEpicenterDepth(78f+index*3f);p.updateEpicenterHarmonics(48f+index*7f)
-   p.updateEpicenterFrequency(listOf(28f,42f,20f,36f,32f,18f)[index]);p.updateEpicenterSweep(if(index==2)58f else if(index==5)50f else 78f)}
- }
-}
-
 @Composable
 private fun ZeusConsoleLandscape(vm:EqViewModel,punch:PunchViewModel){
     val screen=LocalConfiguration.current.screenWidthDp.dp
@@ -788,27 +758,96 @@ private fun AutoEqSafeCard(vm:EqViewModel){
 }
 
 @Composable private fun EpicenterCard(p:PunchViewModel){
+ val active=p.epicenterEnabled && p.epicenterAmount>0f
  Card("EPICENTER · ZEUS BASS"){
-  EpicenterSubwoofer(active=p.epicenterEnabled && p.epicenterAmount > 0f, levelDbfs=p.meterEpicenterRmsDbfs)
-  Row(verticalAlignment=Alignment.CenterVertically){ Text("MOTOR CUÁDRUPLE",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); Switch(checked=p.epicenterEnabled,onCheckedChange=p::updateEpicenterEnabled) }
-  Text(if(p.epicenterEnabled) "4 motores paralelos · salida mono centrada" else "EPICENTER APAGADO",color=ZM,fontSize=9.sp)
-  Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp), modifier=Modifier.fillMaxWidth()){
-   Column(Modifier.weight(1f)){
-    Text("SALIDA DE AUDIO",color=ZT,fontSize=9.sp,fontWeight=FontWeight.Bold)
-    Text(if(p.epicenterHeadphoneMode) "AUDÍFONOS · grave mono centrado" else "ALTAVOCES · grave estéreo",color=ZM,fontSize=8.sp)
+  EpicenterSubwoofer(active=active, levelDbfs=p.meterEpicenterRmsDbfs)
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   Column(Modifier.weight(1f).fillMaxHeight().background(if(p.epicenterEnabled) ZOR else Color(0xFF09121F),RoundedCornerShape(12.dp)).border(2.dp,ZOR,RoundedCornerShape(12.dp)).clickable(role=Role.Switch){p.updateEpicenterEnabled(!p.epicenterEnabled)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    Text("EPICENTER",color=if(p.epicenterEnabled) Color.Black else ZOR,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    Text(if(p.epicenterEnabled) "ENCENDIDO" else "APAGADO",color=if(p.epicenterEnabled) Color.Black else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold)
    }
-   Text("ALTAVOCES",color=if(!p.epicenterHeadphoneMode) ZP else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold)
-   Switch(checked=p.epicenterHeadphoneMode,onCheckedChange=p::updateEpicenterHeadphoneMode)
-   Text("AUDÍFONOS",color=if(p.epicenterHeadphoneMode) ZP else ZM,fontSize=8.sp,fontWeight=FontWeight.Bold)
+   Row(Modifier.weight(1.5f).fillMaxHeight().background(Color(0xFF09121F),RoundedCornerShape(12.dp)).padding(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+    OutputTile("ALTAVOCES","grave estéreo",!p.epicenterHeadphoneMode,Modifier.weight(1f)){p.updateEpicenterHeadphoneMode(false)}
+    OutputTile("AUDÍFONOS","grave mono",p.epicenterHeadphoneMode,Modifier.weight(1f)){p.updateEpicenterHeadphoneMode(true)}
+   }
   }
-  S("POWER",p.epicenterAmount,0f..12f,""){p.updateEpicenterAmount(it)}
-  S("DRIVE",p.epicenterDrive,0f..100f," %"){p.updateEpicenterDrive(it)}
-  S("DEPTH / DEEP",p.epicenterDepth,0f..100f," %"){p.updateEpicenterDepth(it)}
-  S("HARMONICS",p.epicenterHarmonics,0f..100f," %"){p.updateEpicenterHarmonics(it)}
-  S("SWEEP · DETECCIÓN",p.epicenterSweepHz,30f..200f," Hz"){p.updateEpicenterSweep(it)}
-  S("SUBGRAVE · FRECUENCIA",p.epicenterFrequencyHz,18f..150f," Hz"){p.updateEpicenterFrequency(it)}
-  Text(if(!p.epicenterEnabled || p.epicenterAmount <= 0f) "OFF · módulo detenido" else "ACTIVO · 4 motores · POWER 0–12",color=if(!p.epicenterEnabled || p.epicenterAmount <= 0f) ZM else ZPK,fontSize=8.sp)
-  Text("En HI-RES usa el interruptor EPIC; en SPATIAL sigue el de EPICENTER.",color=ZM,fontSize=8.sp)
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   RingKnob("POWER",p.epicenterAmount,0f..12f,"",ZOR,Modifier.weight(1f)){p.updateEpicenterAmount(it)}
+   RingKnob("DRIVE",p.epicenterDrive,0f..100f," %",Color(0xFFFF4D6D),Modifier.weight(1f)){p.updateEpicenterDrive(it)}
+   RingKnob("DEPTH",p.epicenterDepth,0f..100f," %",Color(0xFF8B6BFF),Modifier.weight(1f)){p.updateEpicenterDepth(it)}
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   TallFader("HARMONICS",p.epicenterHarmonics,0f..100f," %",Color(0xFFA6E63D),Modifier.weight(1f)){p.updateEpicenterHarmonics(it)}
+   TallFader("SWEEP",p.epicenterSweepHz,30f..200f," Hz",ZCY,Modifier.weight(1f)){p.updateEpicenterSweep(it)}
+   TallFader("SUBGRAVE",p.epicenterFrequencyHz,18f..150f," Hz",Color(0xFF2FE6E0),Modifier.weight(1f)){p.updateEpicenterFrequency(it)}
+  }
+  Text(if(!active) "OFF · módulo detenido" else "ACTIVO · 4 motores · POWER 0–12",color=if(!active) ZM else ZPK,fontSize=8.sp)
+  Text("Desliza para ajustar o toca el número para escribirlo. En HI-RES usa el interruptor EPIC.",color=ZM,fontSize=8.sp)
+ }
+}
+
+@Composable private fun OutputTile(label:String,detail:String,selected:Boolean,modifier:Modifier,onPick:()->Unit){
+ Column(modifier.fillMaxHeight().background(if(selected) ZCY else Color.Transparent,RoundedCornerShape(10.dp)).clickable(role=Role.RadioButton,onClick=onPick).padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+  Text(label,color=if(selected) Color.Black else ZT,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)
+  Text(detail,color=if(selected) Color.Black else ZM,fontSize=7.sp)
+ }
+}
+
+/** Número del control; al tocarlo se puede escribir el valor exacto. */
+@Composable private fun ValueText(label:String,value:Float,range:ClosedFloatingPointRange<Float>,unit:String,change:(Float)->Unit){
+ var show by remember{mutableStateOf(false)}
+ Text(fmt(value)+unit,color=ZT,fontSize=10.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.clickable{show=true}.padding(4.dp))
+ if(show){NumberDialog(label,value,range.start,range.endInclusive,unit,{change(it);show=false},{show=false})}
+}
+
+/** Arrastre relativo: subir (o ir a la derecha) aumenta el valor. */
+@Composable private fun Modifier.dragValue(label:String,value:Float,range:ClosedFloatingPointRange<Float>,horizontal:Boolean,change:(Float)->Unit):Modifier{
+ val latest by rememberUpdatedState(value)
+ val onChange by rememberUpdatedState(change)
+ return this.semantics{
+  contentDescription=label
+  progressBarRangeInfo=ProgressBarRangeInfo(value,range)
+  setProgress{v->onChange(v.coerceIn(range.start,range.endInclusive));true}
+ }.pointerInput(range){
+  var current=0f
+  detectDragGestures(onDragStart={current=latest}){ touch,drag ->
+   touch.consume()
+   val pixels=-drag.y+(if(horizontal) drag.x else 0f)
+   current=(current+pixels/(size.height*1.6f)*(range.endInclusive-range.start)).coerceIn(range.start,range.endInclusive)
+   onChange(current)
+  }
+ }
+}
+
+@Composable private fun RingKnob(label:String,value:Float,range:ClosedFloatingPointRange<Float>,unit:String,accent:Color,modifier:Modifier,change:(Float)->Unit){
+ val fraction=((value-range.start)/(range.endInclusive-range.start)).coerceIn(0f,1f)
+ Column(modifier.background(Color(0xFF09121F),RoundedCornerShape(12.dp)).padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  Box(Modifier.padding(horizontal=6.dp).widthIn(max=104.dp).fillMaxWidth().aspectRatio(1f),contentAlignment=Alignment.Center){
+   Canvas(Modifier.fillMaxSize().dragValue(label,value,range,true,change)){
+    val width=size.minDimension*.12f
+    val arc=androidx.compose.ui.geometry.Size(size.width-width,size.height-width)
+    val corner=Offset(width/2,width/2)
+    drawArc(Color(0xFF1A2C42),-90f,360f,false,corner,arc,style=Stroke(width))
+    drawArc(accent,-90f,360f*fraction,false,corner,arc,style=Stroke(width))
+   }
+   ValueText(label,value,range,unit,change)
+  }
+  Text(label,color=accent,fontSize=8.sp,fontWeight=FontWeight.Bold)
+ }
+}
+
+@Composable private fun TallFader(label:String,value:Float,range:ClosedFloatingPointRange<Float>,unit:String,accent:Color,modifier:Modifier,change:(Float)->Unit){
+ val fraction=((value-range.start)/(range.endInclusive-range.start)).coerceIn(0f,1f)
+ Column(modifier.background(Color(0xFF09121F),RoundedCornerShape(12.dp)).padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  Canvas(Modifier.fillMaxWidth().height(116.dp).dragValue(label,value,range,false,change)){
+   val knobW=34.dp.toPx().coerceAtMost(size.width); val knobH=16.dp.toPx(); val track=7.dp.toPx()
+   val x=size.width/2
+   drawLine(Color(0xFF1A2C42),Offset(x,knobH/2),Offset(x,size.height-knobH/2),track,StrokeCap.Round)
+   val y=knobH/2+(size.height-knobH)*(1f-fraction)
+   drawRoundRect(accent,Offset(x-knobW/2,y-knobH/2),androidx.compose.ui.geometry.Size(knobW,knobH),androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+  }
+  ValueText(label,value,range,unit,change)
+  Text(label,color=accent,fontSize=8.sp,fontWeight=FontWeight.Bold)
  }
 }
 

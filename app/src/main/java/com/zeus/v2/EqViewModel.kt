@@ -166,8 +166,9 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyPresetZeusInfrabass() {
-        preamp = -5.5f
-        subBoost = 6f
+        preamp = -7.2f
+        subBoost = 5.5f
+        subFrequencyHz = 36f
 
         bands.clear()
         bands.add(createNewBand(0, 18f).copy(gain = 9f, q = 0.75f, filterType = EqBand.FilterType.PEAK, enabled = true))
@@ -197,7 +198,7 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
 
     fun applyPresetBassBoost() {
         applyPresetZeusInfrabass()
-        preamp = -4.8f; subBoost = 3f
+        preamp = -6.9f; subBoost = 4f; subFrequencyHz = 42f
         if (bands.isNotEmpty()) bands[0] = bands[0].copy(frequency = 40f, gain = 5.5f, q = 0.85f, filterType = EqBand.FilterType.PEAK)
         if (bands.size > 1) bands[1] = bands[1].copy(frequency = 55f, gain = 2.5f, q = 1.0f, filterType = EqBand.FilterType.PEAK)
         enforceReferenceLowShelf(3.5f)
@@ -223,14 +224,14 @@ class EqViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyPresetBassTreble() {
-        preamp = -5f; subBoost = 2f; bands.clear()
+        preamp = -6.9f; subBoost = 3f; subFrequencyHz = 45f; bands.clear()
         listOf(45f to 3.5f, 100f to 2.5f, 250f to 0f, 500f to -0.5f, 1000f to 0f, 2500f to -0.5f, 5000f to 2.0f, 10000f to 3.0f, 16000f to 3.5f).forEachIndexed { i, (freq, gain) -> val type = when (i) { 0 -> EqBand.FilterType.PEAK; 8 -> EqBand.FilterType.HIGH_SHELF; else -> EqBand.FilterType.PEAK }; bands.add(createNewBand(i, freq).copy(gain = gain, q = 0.95f, filterType = type, enabled = true)) }
         enforceReferenceLowShelf(2.5f)
         selectedBandIndex = 0; compressorMultibandEnabled = true; limiterEnabled = true; limiterThreshold = -1.5f; limiterRatio = 6f; limiterAttack = 2f; limiterRelease = 110f
     }
 
     fun applyPresetAcoustic() {
-        preamp = -5.5f; subBoost = 2.5f; bands.clear()
+        preamp = -6f; subBoost = 2f; subFrequencyHz = 40f; bands.clear()
         listOf(32f to 2.8f, 70f to 3.2f, 140f to 1.2f, 280f to -0.8f, 900f to 0.8f, 1800f to 1.8f, 3200f to 2.2f, 6500f to 1.5f, 10000f to 1.8f, 14500f to 1.2f, 18000f to 0.8f).forEachIndexed { i, (freq, gain) -> val type = when { i == 0 -> EqBand.FilterType.PEAK; i == 10 -> EqBand.FilterType.HIGH_SHELF; else -> EqBand.FilterType.PEAK }; val q = when { freq in 1500f..4000f -> 1.05f; freq >= 6000f -> 0.8f; else -> 1.0f }; bands.add(createNewBand(i, freq).copy(gain = gain, q = q, filterType = type, enabled = true)) }
         enforceReferenceLowShelf(2.8f)
         selectedBandIndex = 5; compressorMultibandEnabled = true; limiterEnabled = true; limiterThreshold = -1.8f; limiterRatio = 5f; limiterAttack = 3f; limiterRelease = 120f

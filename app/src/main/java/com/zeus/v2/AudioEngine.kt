@@ -66,7 +66,7 @@ class AudioEngine(private val context: Context) {
     private var deviceSampleRate = 48000f
 
     private var bassFrequencyHz = 45f
-    private var subFrequencyHz = 60f
+    private var subFrequencyHz = 36f
 
     @Volatile
     var spectrumData: FloatArray = FloatArray(128) { 0f }
