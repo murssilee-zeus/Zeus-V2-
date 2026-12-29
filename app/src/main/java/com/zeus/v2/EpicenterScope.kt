@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.exp
@@ -44,8 +45,20 @@ internal fun EpicenterHeader(vm: EqViewModel, p: PunchViewModel) {
             EpicenterSubwoofer(active = active, levelDbfs = p.meterEpicenterRmsDbfs)
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        GradientLine(Color(0xFF0B4BB0), Color(0xFFC86BE8))
+    Column(
+        Modifier.fillMaxWidth().background(Color.Black, RoundedCornerShape(10.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "RECONSTRUCCIÓN\nDE GRAVES 18Hz–150Hz",
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Black
+            )
+            GradientLine(Color(0xFF0B4BB0), Color(0xFFC86BE8), Modifier.weight(1f).padding(start = 12.dp))
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 420.dp) {
                 Row(
@@ -69,8 +82,8 @@ internal fun EpicenterHeader(vm: EqViewModel, p: PunchViewModel) {
 }
 
 @Composable
-private fun GradientLine(from: Color, to: Color) {
-    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+private fun GradientLine(from: Color, to: Color, modifier: Modifier = Modifier.fillMaxWidth()) {
+    Canvas(modifier.height(8.dp)) {
         val r = size.height / 2
         drawLine(Brush.horizontalGradient(listOf(from, to)), Offset(r, r), Offset(size.width - r, r), 2.dp.toPx())
         drawCircle(from, r, Offset(r, r))
