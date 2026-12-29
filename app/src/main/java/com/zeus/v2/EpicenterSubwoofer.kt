@@ -39,6 +39,19 @@ private const val CONE_Y = 357f
 private const val CONE_RX = 137f
 private const val CONE_RY = 189f
 
+/** Golpe de 0 a 1 según el nivel real del sub sintetizado. Lo usan el cono y las barras. */
+@Composable
+internal fun rememberBassHit(active: Boolean, levelDbfs: Float): Float {
+    // -40 dBFS o menos = quieto; -8 dBFS o más = recorrido máximo.
+    val target = if (active) ((levelDbfs + 40f) / 32f).coerceIn(0f, 1f) else 0f
+    val hit by animateFloatAsState(
+        targetValue = target,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "golpe"
+    )
+    return hit.coerceIn(0f, 1f)
+}
+
 /** Subwoofer de la tarjeta Epicenter: el cono golpea con el nivel real del sub sintetizado. */
 @Composable
 internal fun EpicenterSubwoofer(active: Boolean, levelDbfs: Float) {
@@ -46,13 +59,7 @@ internal fun EpicenterSubwoofer(active: Boolean, levelDbfs: Float) {
     val photo = remember {
         BitmapFactory.decodeResource(context.resources, R.drawable.epicenter_subwoofer).asImageBitmap()
     }
-    // -40 dBFS o menos = quieto; -8 dBFS o más = recorrido máximo.
-    val target = if (active) ((levelDbfs + 40f) / 32f).coerceIn(0f, 1f) else 0f
-    val hit by animateFloatAsState(
-        targetValue = target,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
-        label = "cono"
-    )
+    val hit = rememberBassHit(active, levelDbfs)
 
     Canvas(
         Modifier

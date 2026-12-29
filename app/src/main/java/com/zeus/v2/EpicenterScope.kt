@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +41,7 @@ private const val BARS = 24
 @Composable
 internal fun EpicenterHeader(vm: EqViewModel, p: PunchViewModel) {
     val active = p.epicenterEnabled && p.epicenterAmount > 0f
+    val hit = rememberBassHit(active, p.meterEpicenterRmsDbfs)
     val speaker: @Composable (Modifier) -> Unit = { m ->
         androidx.compose.foundation.layout.Box(m, contentAlignment = Alignment.Center) {
             EpicenterSubwoofer(active = active, levelDbfs = p.meterEpicenterRmsDbfs)
@@ -66,13 +68,13 @@ internal fun EpicenterHeader(vm: EqViewModel, p: PunchViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Scope(vm, Modifier.weight(1.35f))
+                    Scope(vm, p, hit, Modifier.weight(1.35f))
                     speaker(Modifier.weight(1f))
                 }
             } else {
                 // Pantalla angosta: uno debajo del otro para que se sigan viendo bien.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Scope(vm, Modifier.fillMaxWidth())
+                    Scope(vm, p, hit, Modifier.fillMaxWidth())
                     speaker(Modifier.fillMaxWidth())
                 }
             }
@@ -103,8 +105,24 @@ private fun bandGain(band: EqBand, hz: Float): Float {
     return band.gain * exp(-(ratio * ratio) / (2f * width * width))
 }
 
+/**
+ * Dibujo del realce que piden las perillas del Epicenter (es una guía visual, no una medición):
+ * Power = altura, Subgrave = posición, Depth = ancho y Harmonics = segunda loma una octava arriba.
+ */
+private fun epicenterGain(p: PunchViewModel, hz: Float): Float {
+    if (!p.epicenterEnabled || p.epicenterAmount <= 0f) return 0f
+    val height = p.epicenterAmount / 12f * 10f
+    val width = 0.25f + p.epicenterDepth / 100f * 0.55f
+    fun lobe(center: Float, peak: Float): Float {
+        val ratio = ln(hz / center)
+        return peak * exp(-(ratio * ratio) / (2f * width * width))
+    }
+    return lobe(p.epicenterFrequencyHz, height) +
+        lobe(p.epicenterFrequencyHz * 2f, height * p.epicenterHarmonics / 100f * 0.6f)
+}
+
 @Composable
-private fun Scope(vm: EqViewModel, modifier: Modifier) {
+private fun Scope(vm: EqViewModel, p: PunchViewModel, hit: Float, modifier: Modifier) {
     val bands = vm.bands.filter { it.enabled && it.filterType != EqBand.FilterType.BYPASS }
     val spectrum = vm.spectrum
     Column(modifier.background(Color(0xFF09121F), RoundedCornerShape(10.dp)).padding(6.dp)) {
@@ -134,6 +152,27 @@ private fun Scope(vm: EqViewModel, modifier: Modifier) {
                 drawPath(area, band.color.copy(alpha = 0.42f))
             }
 
+            val epicOn = p.epicenterEnabled && p.epicenterAmount > 0f
+            if (epicOn) {
+                val area = Path().apply {
+                    moveTo(0f, y(0f))
+                    for (i in 0..POINTS) {
+                        val t = i.toFloat() / POINTS
+                        lineTo(x(t), y(epicenterGain(p, frequencyAt(t))))
+                    }
+                    lineTo(size.width, y(0f))
+                    close()
+                }
+                // Drive sube la intensidad del color; el golpe la hace latir.
+                drawPath(area, Color(0xFFFFC857).copy(alpha = 0.25f + p.epicenterDrive / 100f * 0.3f + hit * 0.3f))
+                // Sweep: hasta dónde escucha el detector.
+                val sweepX = x(positionOf(p.epicenterSweepHz))
+                drawLine(
+                    Color(0xFF5EE7FF), Offset(sweepX, 0f), Offset(sweepX, size.height), 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                )
+            }
+
             if (spectrum.size > 1) {
                 val live = Path()
                 spectrum.forEachIndexed { i, db ->
@@ -148,7 +187,7 @@ private fun Scope(vm: EqViewModel, modifier: Modifier) {
             for (i in 0..POINTS) {
                 val t = i.toFloat() / POINTS
                 val hz = frequencyAt(t)
-                var gain = 0f
+                var gain = epicenterGain(p, hz)
                 bands.forEach { gain += bandGain(it, hz) }
                 if (i == 0) total.moveTo(x(t), y(gain)) else total.lineTo(x(t), y(gain))
             }
@@ -156,7 +195,7 @@ private fun Scope(vm: EqViewModel, modifier: Modifier) {
 
             bands.filter { kotlin.math.abs(it.gain) >= 1f }.forEach { band ->
                 val hz = band.frequency
-                var gain = 0f
+                var gain = epicenterGain(p, hz)
                 bands.forEach { gain += bandGain(it, hz) }
                 val center = Offset(x(positionOf(hz)), y(gain))
                 drawCircle(Color.White, 4.5.dp.toPx(), center)
@@ -169,7 +208,7 @@ private fun Scope(vm: EqViewModel, modifier: Modifier) {
             }
         }
 
-        // Barras con el espectro real: graves en naranja, medios en morado, agudos en cian.
+        // Las barras golpean junto con el cono; el espectro les da su forma.
         Canvas(Modifier.fillMaxWidth().height(58.dp).padding(top = 4.dp)) {
             val slot = size.width / BARS
             for (bar in 0 until BARS) {
@@ -181,6 +220,7 @@ private fun Scope(vm: EqViewModel, modifier: Modifier) {
                     for (i in from until to) peak = maxOf(peak, spectrum[i])
                     level = ((peak + 60f) / 60f).coerceIn(0f, 1f)
                 }
+                level = hit * (0.45f + 0.55f * level)
                 val barHeight = maxOf(3.dp.toPx(), size.height * level)
                 val color = when {
                     bar < 8 -> Color(0xFFFFC857)
