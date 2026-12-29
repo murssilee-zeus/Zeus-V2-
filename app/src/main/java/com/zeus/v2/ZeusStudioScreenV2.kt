@@ -339,7 +339,7 @@ private fun ZeusConsoleLandscape(vm:EqViewModel,punch:PunchViewModel){
             // Se reutilizan los componentes ya existentes para no tocar el motor.
             SubSismoCard(vm,punch)
             PunchCard(punch,vm)
-            EpicenterCard(punch)
+            EpicenterCard(vm,punch)
             SplMeterCard(punch)
         }
         Column(Modifier.width(pageWidth).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -408,7 +408,7 @@ private fun ModeTile(title:String,subtitle:String,accent:Color,active:Boolean,mo
    Filters(vm); BandEdit(vm); Presets(vm,punch); Bands(vm)
   }
   Column(Modifier.weight(.9f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
-   SubSismoCard(vm,punch); PunchCard(punch,vm); EpicenterCard(punch)
+   SubSismoCard(vm,punch); PunchCard(punch,vm); EpicenterCard(vm,punch)
             SplMeterCard(punch); SpatialCard(vm); Pipe(vm)
   }
  }
@@ -522,7 +522,7 @@ private fun HarmanTargetsCard(vm:EqViewModel){
    Column(Modifier.weight(1f)){
     SubSismoCard(vm,punch)
    }
-   Column(Modifier.weight(1.15f)){ PunchCard(punch,vm); EpicenterCard(punch)
+   Column(Modifier.weight(1.15f)){ PunchCard(punch,vm); EpicenterCard(vm,punch)
             SplMeterCard(punch); SpatialCard(vm) }
    Column(Modifier.weight(.9f),verticalArrangement=Arrangement.spacedBy(6.dp)){ AutoGainCard(vm,punch); Card("HEADROOM") {
     if(!vm.headroomAuto) S("HEADROOM",vm.headroomTrim,-12f..6f," dB"){vm.headroomTrim=it}
@@ -757,10 +757,10 @@ private fun AutoEqSafeCard(vm:EqViewModel){
  }
 }
 
-@Composable private fun EpicenterCard(p:PunchViewModel){
+@Composable private fun EpicenterCard(vm:EqViewModel,p:PunchViewModel){
  val active=p.epicenterEnabled && p.epicenterAmount>0f
  Card("EPICENTER · ZEUS BASS"){
-  EpicenterSubwoofer(active=active, levelDbfs=p.meterEpicenterRmsDbfs)
+  EpicenterHeader(vm,p)
   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Column(Modifier.weight(1f).fillMaxHeight().background(if(p.epicenterEnabled) ZOR else Color(0xFF09121F),RoundedCornerShape(12.dp)).border(2.dp,ZOR,RoundedCornerShape(12.dp)).clickable(role=Role.Switch){p.updateEpicenterEnabled(!p.epicenterEnabled)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
     Text("EPICENTER",color=if(p.epicenterEnabled) Color.Black else ZOR,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
